@@ -28,7 +28,7 @@ body.llenado .wrap{max-width:640px; padding:14px 16px 48px;}
 .m-evo svg{width:100%; height:auto; display:block;} .m-evo path{stroke:var(--border); fill:none;} .m-evo polyline{fill:none; stroke:var(--accent-dark); stroke-width:2;} .m-evo circle{fill:var(--accent-dark);}
 .m-campo{margin:20px 0;} .m-et{display:block; font-weight:600; margin:0 0 8px; overflow-wrap:anywhere;} .m-bloque{margin:20px 0;}
 .m-pista{margin:-4px 0 8px; font-size:14.5px; line-height:1.4; color:var(--ink-soft);}
-.m-nota{margin:24px 0 0; font-size:15px;} .m-ayuda .franja{margin:0 0 12px;} .m-ayuda .franja img{max-height:170px; max-width:100%; width:auto;}
+.m-nota{margin:24px 0 0; font-size:15px;} .m-nota + .m-nota{margin-top:0; border-top:0;} .m-ayuda .franja{margin:0 0 12px;} .m-ayuda .franja img{max-height:170px; max-width:100%; width:auto;}
 .m-parte + .m-parte{margin-top:12px;} .m-sub{font-size:14.5px; color:var(--ink-soft); margin-bottom:5px;}
 .m-ops{display:grid; gap:7px;} .m-ops.c2{grid-template-columns:repeat(2,1fr);} .m-ops.c5{grid-template-columns:repeat(5,1fr);} .m-ops.c6{grid-template-columns:repeat(6,1fr);} .m-ops.c7{grid-template-columns:repeat(7,1fr);}
 .m-ops.libre{display:flex; flex-wrap:wrap;} .m-ops.libre .m-op{padding:8px 16px;}

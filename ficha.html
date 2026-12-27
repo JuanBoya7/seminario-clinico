@@ -152,6 +152,9 @@ body.pub-adolescente .banda h1{text-shadow:0 1px 6px rgba(10,20,30,.45);}
   tr.vacia{display:none !important;}
 }
 @media print{ .acciones,.aviso-p{display:none !important;} body{font-size:12px;} .wrap{padding:0;} textarea{background:#fff; border-color:#999;} .tabla{display:table !important;} .tabla thead{display:table-header-group !important;} .tabla tr{display:table-row !important;} .tabla td{display:table-cell !important;} .tabla td::before{content:none !important;} }
+body.con-pdf{margin:0; height:100vh; display:flex; flex-direction:column;}
+.pdf-cab{display:flex; align-items:center; gap:10px; padding:8px 16px; border-bottom:1px solid var(--border);} .pdf-cab b{flex:1;} .pdf-cab .bt{text-decoration:none;}
+.pdf-hoja{flex:1; width:100%; border:0;}
 @page{margin:14mm;}
 </style>
 <link rel="stylesheet" href="ficha-movil.css">
@@ -307,6 +310,19 @@ const ENLACES_URL = "https://script.google.com/macros/s/AKfycbzCEWqp8TupoFCb6VmP
 const CUPO_GUARDA = "ficha-cupo-";
 // Celular o tableta: se maneja con el dedo. Un portátil con pantalla táctil sigue siendo computador.
 const esCelular = () => matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+/* En un computador se ve el PDF dentro de esta página: la dirección no cambia, y quien la copie
+   comparte el enlace que en el celular abre la ficha para llenar. */
+function verPdf(f, pdf){
+  document.title = f.titulo;
+  document.body.classList.add("con-pdf");
+  document.body.innerHTML = '<div class="pdf-cab"><b>' + esc(f.titulo) + '</b><button type="button" class="bt" id="copiar-enlace">Copiar enlace</button><a class="bt" href="' + pdf + '" download>Descargar en blanco</a></div>' +
+    '<iframe class="pdf-hoja" src="' + pdf + '" title="' + esc(f.titulo) + ', en PDF"></iframe>';
+  $("#copiar-enlace").addEventListener("click", async ev => {
+    const b = ev.currentTarget;
+    try { await navigator.clipboard.writeText(location.href); b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1800); }
+    catch (e) { prompt("Copie el enlace:", location.href); }
+  });
+}
 const esDocente = () => { try { return !!localStorage.getItem("calificar-enlaces-secreto"); } catch (e) { return false; } };
 function jsonp(params){
   return new Promise((ok, mal) => {
@@ -356,7 +372,7 @@ function portadaCupo(token){
   try {
     const f = await cargar(clave, guia), ver = q.get("ver") === "1";
     if (f.clase && f.clase !== "registro") return esDocente() ? pintar(f, guia) : cerrada();
-    if (!ver && !esCelular()) return location.replace((guia === "infancia" ? "fichas-infancia/" : "fichas/") + clave + ".pdf");
+    if (!ver && !esCelular()) return verPdf(f, (guia === "infancia" ? "fichas-infancia/" : "fichas/") + clave + ".pdf");
     pintar(f, guia, ver && esDocente() ? "" : guia + ":" + clave);
   }
   catch (e){ app.innerHTML = '<h1>Ficha en línea</h1><p class="error">No se encontró esta ficha. Revise que el enlace esté completo.</p>'; }

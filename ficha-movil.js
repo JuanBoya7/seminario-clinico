@@ -274,7 +274,7 @@ function inicio(){
   h += '<div class="m-acc"><button type="button" class="m-pri" data-hacer="enviar"' + (hayAlgo ? "" : " disabled") + '>Enviar</button>' +
     '<button type="button" class="m-sec" data-hacer="hoja"' + (hayAlgo ? "" : " disabled") + '>Ver completa o guardar en PDF</button>' +
     (hayAlgo ? '<button type="button" class="m-txt" data-hacer="borrar">Borrar todo lo anotado</button>' : '') + '</div>' +
-    notas.map(n => '<details class="m-ayuda m-nota"><summary>' + esc(n[0]) + '</summary>' + n[1].map(p => '<p>' + esc(p) + '</p>').join("") + '</details>').join("") +
+    ponerIcono() + notas.map(n => '<details class="m-ayuda m-nota"><summary>' + esc(n[0]) + '</summary>' + n[1].map(p => '<p>' + esc(p) + '</p>').join("") + '</details>').join("") +
     '<div class="pie">Fuente: ' + esc(F.fuente || "") + '<br>Ficha elaborada por Juan Boya Guerra para ' + (GUIAS[GUIA] || GUIAS.adultos) + '.</div></main>' +
     (CAPA ? '' : '<span id="guardado" class="m-guardado flota" role="status"></span>');
   app.innerHTML = h;
@@ -295,18 +295,21 @@ function algoAnotado(){
   return Object.values(EST.filas).some(l => l.some(conDatos)) || Object.values(EST.campos).some(v => !vacio(v)) ||
     Object.values(EST.otros).some(l => l.some(v => v === true || (v && v !== false))) || Object.keys(EST.dib).length > 0;
 }
-/* Un ícono en la pantalla de inicio: en iPhone conviene ponerlo antes de la primera anotación,
-   porque el sistema puede abrirlo con un guardado aparte del de Safari. */
 function avisoNavegador(){
   if (CAJON !== localStorage) return '<p class="m-aviso">Vista previa: en este navegador, lo que escriba se borra al cerrar la pestaña.</p>';
   const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua);
   if (/FBAN|FBAV|Instagram|; wv\)/.test(ua)) return '<p class="m-aviso">' + usted("Abra", "Abre") + ' esta página en ' + (ios ? "Safari" : "Chrome") + ' (menú de la esquina, «Abrir en el navegador») para que sus anotaciones queden siempre en el mismo sitio.</p>'.replace("sus", usted("sus", "tus"));
-  if (!DEFS.some(esPrincipal) || EST.sinIcono || navigator.standalone || matchMedia("(display-mode: standalone)").matches || !matchMedia("(pointer: coarse)").matches) return "";
+  return "";
+}
+/* Opcional, plegado al final: un ícono en la pantalla de inicio. En iPhone conviene ponerlo antes de la
+   primera anotación, porque el sistema puede abrirlo con un guardado aparte del de Safari. */
+function ponerIcono(){
+  const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua);
+  if (CAJON !== localStorage || /FBAN|FBAV|Instagram|; wv\)/.test(ua) || !DEFS.some(esPrincipal) || navigator.standalone || matchMedia("(display-mode: standalone)").matches || !matchMedia("(pointer: coarse)").matches) return "";
   if (ios && algoAnotado()) return "";
-  return '<div class="m-aviso"><b>' + usted("Póngala", "Ponla") + ' a la mano</b>' + (ios
+  return '<details class="m-ayuda m-nota"><summary>Tenerla en la pantalla de inicio (opcional)</summary><p>' + (ios
     ? usted("Toque", "Toca") + ' el botón Compartir de Safari y luego «Agregar a inicio». ' + usted("Hágalo", "Hazlo") + ' antes de la primera anotación y ' + usted("ábrala", "ábrela") + ' siempre desde ese ícono.'
-    : usted("Abra", "Abre") + ' el menú ⋮ del navegador y ' + usted("elija", "elige") + ' «Agregar a la pantalla principal».') +
-    ' <button type="button" class="m-txt" data-hacer="sin-icono">Entendido</button></div>';
+    : usted("Abra", "Abre") + ' el menú ⋮ del navegador y ' + usted("elija", "elige") + ' «Agregar a la pantalla principal».') + '</p></details>';
 }
 function tarjeta(d, e, i){
   return '<button type="button" class="m-tar" data-abrir="' + d.id + '" data-id="' + e.id + '"><b>' + (esPrincipal(d) ? esc(diaCorto(e.f) + (d.conHora && e.h ? ", " + hora12(e.h) : "")) : (d.numerada ? (i + 1) + ". " : "") ) + '</b><span>' + esc(resumen(d, e)) + '</span></button>';
@@ -448,7 +451,6 @@ const HACER = {
     b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar"; }, 1800);
   },
   nombres(){ guardar(); inicio(); },
-  "sin-icono"(){ EST.sinIcono = true; guardar(); inicio(); },
   borrar(){ if (confirm("¿Borrar todo lo anotado en esta ficha? No se puede recuperar.")){ CAJON.removeItem(LLAVE); EST = leerEstado(); DEFS.filter(Boolean).forEach(d => filasDe(d.id)); inicio(); scrollTo(0, 0); } }
 };
 document.addEventListener("click", ev => {
