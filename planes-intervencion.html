@@ -26871,7 +26871,8 @@ const fichasDe = claves => (claves || []).map(k => Object.assign({ k }, FICHAS[k
 const CLASE_FICHA = { guia: { ver: "Ver guía", et: "Guía de práctica" }, guion: { ver: "Ver guion", et: "Guion para el terapeuta" } };
 // En el PDF exportado las fichas se enlazan a su dirección pública: el PDF
 // circula solo, lejos de la carpeta fichas/.
-const urlFicha = k => (typeof CUPO_FICHA !== "undefined" && CUPO_FICHA[k] ? CUPO_FICHA[k].url : FICHAS_URL + k + ".pdf");
+const urlFicha = k => (typeof CUPO_FICHA !== "undefined" && CUPO_FICHA[k] ? CUPO_FICHA[k].url : pdfFicha(k));
+const pdfFicha = k => FICHAS_URL + k + ".pdf";
 /* QR de «Calificar en línea» con cupo (solo Juan Boya, con la clave guardada desde
    calificar.html en este navegador). Al exportar, cada instrumento calificable del
    plan recibe un enlace nuevo que abre la prueba un número limitado de veces y hasta
@@ -26970,9 +26971,9 @@ async function calcularCupos(id, caja){
   if (SOLO_LINEA){
     // Todas las fichas de trabajo del plan (de cualquier opción de secuencia) pasan a su versión en línea.
     const acts = (par.p.actividades || []).concat(...(par.p.opciones || []).map(o => o.actividades || []));
-    // Las fichas de registro conservan su PDF (el paciente la imprime y la lleva consigo);
-    // las guías y los guiones (FICHAS[k].c) pasan a su versión en línea con código.
-    const claves = [...new Set(acts.flatMap(a => a.fichas || []))].filter(k => FICHAS[k] && FICHAS[k].c);
+    // Las que se llenan van con su versión para el celular y conservan además el enlace a su PDF
+    // (para quien prefiera imprimirla); las guías y los guiones (FICHAS[k].c), solo en línea.
+    const claves = [...new Set(acts.flatMap(a => a.fichas || []))].filter(k => FICHAS[k]);
     const venceF = new Date(Date.now() + dias * 86400000).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
     // Todos los códigos a la vez: el Apps Script los ordena con su candado.
     await Promise.all(claves.map(async k => {
@@ -27959,13 +27960,14 @@ function construirHoja(id, o, notas){
     const vistas = new Set(), fs = [];
     op.actividades.forEach(a => fichasDe(a.fichas).forEach(f => { if (!vistas.has(f.k)){ vistas.add(f.k); fs.push(f); } }));
     if (fs.length){
-      h += '<h2>Fichas del plan</h2><p class="h-fichas-int">Son fichas elaboradas para esta guía a partir de las actividades del plan; no forman parte del material de sus autores. ' + (fs.some(f => f.c) ? 'Las fichas de registro son PDF rellenables; las guías de práctica y los guiones para el terapeuta se leen y se siguen. Todas se abren' : 'Cada ficha es un PDF rellenable. Se abre') + ' con un clic en su nombre o escaneando el código con el celular.</p>' +
+      h += '<h2>Fichas del plan</h2><p class="h-fichas-int">Son fichas elaboradas para esta guía a partir de las actividades del plan; no forman parte del material de sus autores. ' + (fs.some(f => CUPO_FICHA[f.k] && !f.c) ? 'Las que se llenan guardan lo anotado en el celular y también están en PDF; las guías de práctica y los guiones para el terapeuta se leen y se siguen. Todas se abren' : fs.some(f => f.c) ? 'Las fichas de registro son PDF rellenables; las guías de práctica y los guiones para el terapeuta se leen y se siguen. Todas se abren' : 'Cada ficha es un PDF rellenable. Se abre') + ' con un clic en su nombre o escaneando el código con el celular.</p>' +
         '<div class="h-fichas">' + fs.map(f =>
           '<div class="h-ficha">' + qrFicha(CUPO_FICHA[f.k] || f) + '<div>' +
             (CLASE_FICHA[f.c] ? '<div class="fc">' + CLASE_FICHA[f.c].et + '</div>' : '') +
             '<a class="ft" href="' + urlFicha(f.k) + '">' + escapar(f.t) + '</a>' +
             '<div class="fd">' + escapar(f.d) + '</div>' +
             '<div class="fu">' + escapar(urlFicha(f.k)) + '</div>' +
+            (CUPO_FICHA[f.k] && !f.c ? '<div class="fu"><a href="' + pdfFicha(f.k) + '">En PDF, para imprimir</a></div>' : '') +
           '</div></div>').join("") + '</div>';
     }
   }

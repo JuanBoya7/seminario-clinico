@@ -65,6 +65,9 @@ h1{font-size:clamp(24px,3vw,34px); line-height:1.2;}
 .pie{display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-top:auto; padding-top:12px;}
 .bt{display:inline-flex; align-items:center; min-height:34px; font:inherit; font-size:13px; font-weight:600; color:var(--accent-dark); background:var(--bg); border:1px solid var(--accent); border-radius:8px; padding:5px 12px; cursor:pointer; text-decoration:none;}
 .bt:hover{background:var(--accent-soft);}
+#compartir{width:min(94vw,440px); border:1px solid var(--border); border-radius:14px; padding:20px; color:var(--ink);} #compartir::backdrop{background:rgba(16,40,44,.45);}
+#compartir h2{font-size:19px; margin:0 0 12px;} #compartir label{display:inline-block; margin:0 14px 12px 0; font-size:14px;} #compartir input[type=number]{font:inherit; width:4.6em; padding:6px; border:1px solid var(--border); border-radius:8px;}
+#compartir #com-url{width:100%; font:inherit; font-size:13px; padding:9px; border:1px solid var(--border); border-radius:8px;} #compartir .pie{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;} #compartir p{font-size:13.5px; color:var(--ink-soft); margin:0 0 12px;}
 .bt.sec{border-color:var(--border); font-weight:500; color:var(--ink-soft);}
 .usos{margin:10px 0 0; padding:9px 0 0; border-top:1px solid hsl(var(--h) 42% 84%); list-style:none; font-size:13px; line-height:1.4;}
 .usos li{margin:0 0 6px;}
@@ -110,6 +113,7 @@ h1{font-size:clamp(24px,3vw,34px); line-height:1.2;}
   </div>
   <footer class="pagina-pie">Fichas elaboradas por Juan Boya Guerra. La fuente de cada una está al pie de su PDF.</footer>
 </div>
+<dialog id="compartir" aria-label="Compartir una ficha"></dialog>
 <script src="fichas-web/indice.js"></script>
 <script>
 /* ============================================================
@@ -167,7 +171,8 @@ function tarjeta(f){
     '<div class="meta">' + esc(PUBLICOS[f.p]) + (f.e ? " · " + esc(f.e) : "") + '</div>' +
     '<p>' + esc(f.d) + '</p>' +
     '<div class="pie"><a class="bt" href="' + g.pdf + f.k + '.pdf" target="_blank" rel="noopener" aria-label="Ver PDF: ' + esc(f.t) + '">Ver PDF</a>' +
-      (docente ? '<a class="bt" href="ficha.html?f=' + f.k + '&g=' + f.g + '" target="_blank" rel="noopener">En línea</a>' : '') +
+      (docente ? '<a class="bt" href="ficha.html?f=' + f.k + '&g=' + f.g + '" target="_blank" rel="noopener">En línea</a>' +
+        '<button type="button" class="bt" data-compartir="' + f.g + ':' + f.k + '">Compartir</button>' : '') +
       (n ? '<button type="button" class="bt sec" data-usos aria-expanded="false">' + (n === 1 ? "1 plan" : n + " planes") + '</button>' : '') + '</div>' +
     (n ? '<ul class="usos" hidden>' + f.pl.map(p => '<li><a href="' + g.html + '#plan-' + esc(p[0]) + '" target="_blank" rel="noopener">' + esc(p[1]) + '</a><span>' + esc(p[2]) + '</span></li>').join("") + '</ul>' : '') +
     '</li>';
@@ -255,6 +260,60 @@ $("#lista").addEventListener("click", ev => {
   const b = ev.target.closest("[data-usos]"); if (!b) return;
   const l = b.closest(".tarjeta").querySelector(".usos");
   l.hidden = !l.hidden; b.setAttribute("aria-expanded", String(!l.hidden));
+});
+/* Compartir una ficha suelta (solo Juan Boya): crea un código con el mismo Apps Script de los planes.
+   Cada teléfono gasta un uso; las que se llenan quedan recordadas allí aunque el código venza. */
+const ENLACES_URL = "https://script.google.com/a/macros/areandina.edu.co/s/AKfycbxJeqxsv7s-pRqceQKfOq4JJ7jwlAtm4C-3t1kQlu2CjId3y99QuGesx4Ly7LHNyUrB/exec";
+const FICHA_PUBLICA = "https://juanboya7.github.io/seminario-clinico/ficha.html";
+const secreto = () => { try { return localStorage.getItem("calificar-enlaces-secreto") || ""; } catch (e) { return ""; } };
+function preguntar(params){
+  return new Promise(ok => {
+    const cb = "cb" + Math.random().toString(36).slice(2), s = document.createElement("script");
+    const fin = r => { clearTimeout(t); delete window[cb]; s.remove(); ok(r); };
+    const t = setTimeout(() => fin({}), 20000);
+    window[cb] = fin; s.onerror = () => fin({});
+    s.src = ENLACES_URL + "?" + new URLSearchParams({ ...params, callback: cb });
+    document.head.appendChild(s);
+  });
+}
+async function crearCodigo(f, usos, dias){
+  const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const ifr = document.createElement("iframe"), fm = document.createElement("form");
+  ifr.name = "env" + token.slice(0, 8); ifr.hidden = fm.hidden = true; fm.method = "POST"; fm.action = ENLACES_URL; fm.target = ifr.name;
+  Object.entries({ accion: "crear", tipo: "cupo", secreto: secreto(), token, a: "ficha:" + f.g + ":" + f.k, prueba: "Ficha: " + f.t.slice(0, 60), cupo: usos, dias, datos: "" })
+    .forEach(([k, v]) => { const i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = v; fm.appendChild(i); });
+  document.body.append(ifr, fm); fm.submit();
+  setTimeout(() => { fm.remove(); ifr.remove(); }, 60000);
+  for (let i = 0; i < 20; i++){
+    await new Promise(r => setTimeout(r, 1500));
+    const r = await preguntar({ accion: "existe", token, secreto: secreto() });
+    if (r.motivo === "secreto") throw new Error("la clave no es correcta; actívela de nuevo en calificar.html");
+    if (r.ok) return FICHA_PUBLICA + "?c=" + token;
+  }
+  throw new Error("no hubo respuesta; inténtelo de nuevo");
+}
+$("#lista").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-compartir]"); if (!b) return;
+  const [g, k] = b.dataset.compartir.split(":"), f = FICHAS_INDICE.find(x => x.g === g && x.k === k), d = $("#compartir");
+  const llenar = f.c !== "guia" && f.c !== "guion";
+  d.innerHTML = '<h2>' + esc(f.t) + '</h2><p>Cada teléfono gasta un uso.' + (llenar ? ' Quien la abra puede seguir llenándola aunque el código venza.' : '') + '</p>' +
+    '<label>Usos <input type="number" id="com-usos" min="1" max="500" value="5"></label><label>Días para abrirla <input type="number" id="com-dias" min="1" max="365" value="30"></label>' +
+    '<div id="com-sale" role="status"></div><div class="pie"><button type="button" class="bt" id="com-crear">Crear enlace</button><button type="button" class="bt sec" id="com-cerrar">Cerrar</button></div>';
+  d.showModal();
+  $("#com-cerrar").addEventListener("click", () => d.close());
+  $("#com-crear").addEventListener("click", async () => {
+    const crear = $("#com-crear"), sale = $("#com-sale");
+    crear.disabled = true; crear.textContent = "Creando enlace…"; sale.textContent = "";
+    try {
+      const url = await crearCodigo(f, +$("#com-usos").value || 5, +$("#com-dias").value || 30);
+      if (!sale.isConnected) return;
+      const texto = (llenar ? "Ficha para llenar en el celular: " : "Guía para consultar en el celular: ") + f.t + "\n" + url;
+      sale.innerHTML = '<input id="com-url" readonly aria-label="Enlace" value="' + esc(url) + '"><div class="pie"><a class="bt" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(texto) + '">Enviar por WhatsApp</a><button type="button" class="bt" id="com-copiar">Copiar</button></div>';
+      $("#com-copiar").addEventListener("click", async e => { const t = e.target; try { await navigator.clipboard.writeText(url); } catch (x) { $("#com-url").select(); document.execCommand("copy"); } t.textContent = "Copiado"; });
+      crear.textContent = "Crear otro";
+    } catch (e) { sale.textContent = "No se pudo crear el enlace: " + e.message + "."; crear.textContent = "Crear enlace"; }
+    crear.disabled = false;
+  });
 });
 $("#quitar").addEventListener("click", () => {
   $("#q").value = ""; Object.keys(sel).forEach(k => { sel[k] = ""; }); pintar(); $("#q").focus();
