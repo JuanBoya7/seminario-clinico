@@ -50,16 +50,15 @@ recarga la misma pestaña, la prueba sigue ahí; en otra pestaña o dispositivo,
 En la hoja «Enlaces» puede ver qué enlaces se crearon y cuáles se usaron (columna
 `usado_en`).
 
-## QR con cupo en los planes exportados
+## Códigos en el PDF de un plan
 
-Al exportar un plan (botón de PDF de la guía de planes), si en ese navegador ya activó
-los botones de compartir en `calificar.html`, aparece la opción **«QR de "Calificar en
-línea" con cupo»** con dos números: **Usos** (por ejemplo 40, uno por estudiante) y
-**Días** de vigencia. Cada exportación crea códigos nuevos para cada instrumento
-calificable del plan: el QR abre la prueba solo ese número de veces y hasta esa fecha.
-Después muestra «Este código ya alcanzó su número de usos» o «Este código venció».
-Sin marcar la opción, el PDF lleva los QR abiertos de siempre. En la hoja «Enlaces» se
-ve cuántas veces se usó cada código (columna `usado`).
+Al exportar un plan en PDF, si en ese navegador ya activó los botones de compartir en
+`calificar.html`, cada prueba, guía o guion en línea sale con un código nuevo. Hay tres casillas:
+**Usos de las pruebas libres** (50 por defecto), **Usos de las comerciales, guías y guiones** (20)
+y **Días** (30). El código se abre ese número de veces y hasta esa fecha; después muestra «Este
+código ya alcanzó su número de usos» o «Este enlace venció». Los usos son por prueba y por cada
+PDF exportado. Sin los botones activados, el PDF lleva los enlaces abiertos. En la hoja «Enlaces»
+se ve cuántas veces se usó cada código (columna `usado`).
 
 ## Compartir el plan como enlace
 
@@ -69,7 +68,7 @@ pruebas —también las de uso libre—, las guías y los guiones se abren las v
 **vencen con el plan** (27 de diciembre de 2026); el tope es de 500 usos por prueba. Al vencer, el
 plan muestra «Este plan ya no está disponible» y cada prueba, «Este enlace venció». Para retirarlo
 antes, borre su fila en la hoja «Enlaces» (columna `prueba` empieza por «Plan:») y las de sus
-pruebas. Las casillas «Usos» y «Días» del apartado PDF no cambian el enlace.
+pruebas. Las casillas de usos y «Días» del apartado PDF no cambian el enlace.
 
 Ojo: el texto de los planes también está en la guía pública; lo que se controla es la
 copia que usted comparte, con sus notas y sus códigos.
