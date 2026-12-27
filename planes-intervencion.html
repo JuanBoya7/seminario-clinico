@@ -26892,15 +26892,17 @@ function secretoCupo(){ try { return localStorage.getItem("calificar-enlaces-sec
 function controlesCupo(){
   if (!secretoCupo()) return "";
   return '<div class="exp-cupo" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0;font-size:13px;">' +
+    '<label style="flex-basis:100%"><input type="checkbox" data-solo checked> Guías, guiones y calificación solo en línea (sin PDF)</label>' +
+    '<b>Enlace del plan</b>' +
+    '<label>Días <input type="number" data-plan-dias min="1" max="365" value="30" style="width:4em"></label>' +
+    '<button type="button" data-plan-enlace>Crear enlace del plan</button>' +
+    '<span class="nota" style="flex-basis:100%">Muestra este plan hasta que vence. Todas sus pruebas, guías y guiones se abren las veces que haga falta y vencen con él.</span>' +
+    '<div data-plan-salida hidden style="flex-basis:100%;padding:8px 10px;border:1px dashed #1f6f78;border-radius:8px;background:#eef6f6"></div>' +
+    '<b>PDF</b>' +
     '<label><input type="checkbox" data-cupo> Pruebas de uso libre también con cupo</label>' +
-    '<label><input type="checkbox" data-solo checked> Guías, guiones y calificación solo en línea (sin PDF)</label>' +
     '<label>Usos <input type="number" data-cupo-n min="1" max="500" value="20" style="width:4.5em"></label>' +
     '<label>Días <input type="number" data-cupo-d min="1" max="365" value="30" style="width:4em"></label>' +
-    '<span class="nota">Las pruebas comerciales, las guías y los guiones en línea siempre llevan cupo: cada código se abre ese número de veces y hasta esa fecha.</span>' +
-    '<label>Días del enlace <input type="number" data-plan-dias min="1" max="365" value="30" style="width:4em"></label>' +
-    '<button type="button" data-plan-enlace>Crear enlace del plan</button>' +
-    '<span class="nota">En lugar del PDF: un enlace que muestra este plan hasta que vence.</span>' +
-    '<div data-plan-salida hidden style="flex-basis:100%;padding:8px 10px;border:1px dashed #1f6f78;border-radius:8px;background:#eef6f6"></div></div>';
+    '<span class="nota" style="flex-basis:100%">En el PDF, las pruebas comerciales, las guías y los guiones en línea siempre llevan cupo: cada código se abre ese número de veces y hasta esa fecha.</span></div>';
 }
 let cargaQR = null;
 function cargarQR(){
@@ -26956,19 +26958,24 @@ async function crearCupo(f, usos, dias, destino){
   }
   throw new Error("no se pudo guardar el enlace");
 }
-async function calcularCupos(id, caja){
+/* En el enlace del plan (enlace = true) todas las pruebas, también las de uso libre, las
+   guías y los guiones vencen el mismo día que el plan, con el tope de usos del Apps
+   Script (500 por código). En el PDF mandan las casillas «Usos» y «Días». */
+const USOS_ENLACE = 500;
+async function calcularCupos(id, caja, enlace){
   const CUPO_QR = {}, CUPO_FICHA = {};
   const marca = caja.querySelector("[data-cupo]");
   const solo = caja.querySelector("[data-solo]");
   const SOLO_LINEA = !!(solo && solo.checked);
   const res = { qr: CUPO_QR, ficha: CUPO_FICHA, solo: SOLO_LINEA };
-  const todas = !!(marca && marca.checked);
-  const usos = Math.max(1, Math.min(500, parseInt(caja.querySelector("[data-cupo-n]").value, 10) || 20));
-  const dias = Math.max(1, Math.min(365, parseInt(caja.querySelector("[data-cupo-d]").value, 10) || 30));
+  const todas = enlace || !!(marca && marca.checked);
+  const usos = enlace ? USOS_ENLACE : Math.max(1, Math.min(500, parseInt(caja.querySelector("[data-cupo-n]").value, 10) || 20));
+  const dias = Math.max(1, Math.min(365, parseInt(caja.querySelector(enlace ? "[data-plan-dias]" : "[data-cupo-d]").value, 10) || 30));
+  const notaCupo = vence => enlace ? "disponible hasta el " + vence : "código con " + usos + (usos === 1 ? " uso" : " usos") + ", hasta el " + vence;
   const par = planPorId(id); if (!par) return res;
   // Las pruebas comerciales siempre llevan código (es la única forma de que el paciente
-  // las abra); las de uso libre, solo con la casilla marcada: si no, van con su enlace abierto.
-  const C = await cargarCalif().catch(() => ({}));
+  // las abra); las de uso libre, en el enlace del plan o con la casilla marcada: si no, van con su enlace abierto.
+  const C = enlace ? await cargarCalif() : await cargarCalif().catch(() => ({}));
   const fichas = instrumentosDe(par.p).map(i => fichaInst(i.s)).filter(f => f && f.qc && (todas || esComercial(C[f.a])));
   if (!SOLO_LINEA && !fichas.length) return res;
   await cargarQR();
@@ -26981,7 +26988,7 @@ async function calcularCupos(id, caja){
     // Todos los códigos a la vez: el Apps Script los ordena con su candado.
     await Promise.all(claves.map(async k => {
       const url = await crearCupo({ a: "ficha:" + GUIA_FICHAS + ":" + k, s: "Ficha: " + FICHAS[k].t.slice(0, 60) }, usos, dias, FICHA_PUBLICA);
-      CUPO_FICHA[k] = Object.assign({ url, nota: usos + " usos, hasta el " + venceF }, trazoQR(url));
+      CUPO_FICHA[k] = Object.assign({ url, nota: notaCupo(venceF) }, trazoQR(url));
     }));
   }
   if (!fichas.length) return res;
@@ -26989,7 +26996,7 @@ async function calcularCupos(id, caja){
   const claveCom = "";   // decisión de Juan Boya: el código basta, sin contraseña adicional
   await Promise.all(fichas.map(async f => {
     const url = await crearCupo(Object.assign({}, f, await cifrarComercial(f, claveCom)), usos, dias);
-    CUPO_QR[f.a] = Object.assign({ url, nota: usos + (usos === 1 ? " uso" : " usos") + ", hasta el " + vence }, trazoQR(url));
+    CUPO_QR[f.a] = Object.assign({ url, nota: notaCupo(vence) }, trazoQR(url));
   }));
   return res;
 }
@@ -27014,9 +27021,9 @@ function precrearCupos(id, caja){
   if (!secretoCupo() || caja._cupos) return;
   cuposDe(id, caja).catch(() => {});
 }
-async function prepararCupos(id, caja){
-  const r = await cuposDe(id, caja);
-  caja._cupos = null;
+async function prepararCupos(id, caja, enlace){
+  const r = enlace ? await calcularCupos(id, caja, true) : await cuposDe(id, caja);
+  if (!enlace) caja._cupos = null;
   CUPO_QR = r.qr; CUPO_FICHA = r.ficha; SOLO_LINEA = r.solo;
 }
 async function exportarPlan(id, caja, notas, boton){
@@ -27056,7 +27063,7 @@ async function crearEnlacePlan(id, caja, boton){
   boton.disabled = true; boton.textContent = "Creando enlace…";
   try {
     if (!window.crypto || !crypto.subtle) throw new Error("este navegador no puede cifrar");
-    await prepararCupos(id, caja);
+    await prepararCupos(id, caja, true);
     await cargarQR().catch(() => {});
     const notas = caja.querySelector("[data-notas]").value;
     guardarNotas(id, notas);
@@ -27920,7 +27927,7 @@ function construirHoja(id, o, notas){
           '</div></div>') +
           (f.qc ? '<div class="h-ficha">' + qrFicha(CUPO_QR[f.a] || { n: f.nc, q: f.qc }) + '<div>' +
             '<a class="ft" href="' + (CUPO_QR[f.a] ? CUPO_QR[f.a].url : INST_FICHAS_CALIF + f.a) + '">Calificar en línea · ' + escapar(f.s || f.k) + '</a>' +
-            '<div class="fd">Responder y obtener el puntaje en el navegador' + (CUPO_QR[f.a] ? ' · código con ' + escapar(CUPO_QR[f.a].nota) : '') + '</div>' +
+            '<div class="fd">Responder y obtener el puntaje en el navegador' + (CUPO_QR[f.a] ? ' · ' + escapar(CUPO_QR[f.a].nota) : '') + '</div>' +
             '<div class="fu">' + escapar(CUPO_QR[f.a] ? CUPO_QR[f.a].url : INST_FICHAS_CALIF + f.a) + '</div>' +
           '</div></div>' : "")).join("") + '</div>';
     }

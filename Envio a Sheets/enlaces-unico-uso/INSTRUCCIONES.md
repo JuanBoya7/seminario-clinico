@@ -61,18 +61,15 @@ Después muestra «Este código ya alcanzó su número de usos» o «Este códig
 Sin marcar la opción, el PDF lleva los QR abiertos de siempre. En la hoja «Enlaces» se
 ve cuántas veces se usó cada código (columna `usado`).
 
-## Compartir el plan como enlace, y PDF con contraseña
+## Compartir el plan como enlace
 
-En el mismo cuadro de exportación (solo con los botones activados):
-
-- **Contraseña (opcional).** Si la escribe, el PDF exportado sale protegido y pide esa
-  clave al abrirse (en el computador se descarga directamente, sin el diálogo de
-  impresión). Es el cifrado básico de PDF: frena a cualquiera, pero no es inviolable.
-- **Crear enlace del plan.** En lugar del PDF, crea un enlace que muestra este plan (con
-  sus notas, sus QR y, si marcó el cupo, los QR con cupo) durante los **Días del
-  enlace** (30 por defecto). Si escribió contraseña, el enlace la pide. Al vencer muestra
-  «Este plan ya no está disponible». Para retirarlo antes, borre su fila en la hoja
-  «Enlaces» (columna `prueba` empieza por «Plan:»; `usado` cuenta las veces que se abrió).
+En el mismo cuadro de exportación (solo con los botones activados), **Crear enlace del plan**
+muestra este plan, con sus notas, durante los **Días** que indique (30 por defecto). Todas sus
+pruebas —también las de uso libre—, las guías y los guiones se abren las veces que haga falta y
+**vencen con el plan** (27 de diciembre de 2026); el tope es de 500 usos por prueba. Al vencer, el
+plan muestra «Este plan ya no está disponible» y cada prueba, «Este enlace venció». Para retirarlo
+antes, borre su fila en la hoja «Enlaces» (columna `prueba` empieza por «Plan:») y las de sus
+pruebas. Las casillas «Usos» y «Días» del apartado PDF no cambian el enlace.
 
 Ojo: el texto de los planes también está en la guía pública; lo que se controla es la
 copia que usted comparte, con sus notas y sus códigos.

@@ -795,6 +795,9 @@ document.addEventListener("click", async ev => {
 // Enlaces con cupo (?c=…): los QR de los planes exportados. Abren la versión publicada
 // de la prueba mientras quede cupo y no venza; cada «Comenzar» descuenta un uso.
 const CUPO_GUARDA = "calificar-cupo-";
+// Al recargar la misma pestaña la prueba sigue abierta 12 horas; después se consulta de
+// nuevo el código, para que una pestaña que quedó abierta no pase del vencimiento.
+const CUPO_HORAS = 12;
 /* Una prueba comercial llega con el código: cifrada en el Apps Script (datos) y con su
    llave después de # en el enlace. Se abre completa, sin la contraseña general. */
 async function abrirCupoDatos(a, datos){
@@ -814,13 +817,16 @@ function portadaCupo(token){
   document.title = "Calificación en línea";
   const guardada = (() => { try { return sessionStorage.getItem(CUPO_GUARDA + token); } catch (e) { return null; } })();
   if (guardada){
-    let g; try { g = JSON.parse(guardada); } catch (e) { g = { a: guardada }; }
-    abrirCupoDatos(g.a, g.datos).catch(() => {});
-    return;
+    let g; try { g = JSON.parse(guardada); } catch (e) { g = {}; }
+    if (g.t && Date.now() - g.t < CUPO_HORAS * 3600000){
+      abrirCupoDatos(g.a, g.datos).catch(() => {});
+      return;
+    }
+    try { sessionStorage.removeItem(CUPO_GUARDA + token); } catch (e) {}
   }
   app.innerHTML = '<div class="indice unico-portada"><div class="rotulo">Calificación en línea</div><h1>Prueba compartida por Juan Boya</h1>' +
-    '<p class="para">Este código tiene un número limitado de usos y una fecha de vencimiento. Al pulsar «Comenzar» se abre la prueba en esta pestaña ' +
-    'y se descuenta un uso; responda hasta el final sin cerrarla. Las respuestas no se envían ni se guardan.</p>' +
+    '<p class="para">Este enlace abre la prueba hasta su fecha de vencimiento. Al pulsar «Comenzar» se abre en esta pestaña; ' +
+    'responda hasta el final sin cerrarla. Las respuestas no se envían ni se guardan.</p>' +
     '<button class="bt" id="cupo-comenzar">Comenzar</button><p class="error" id="unico-error" hidden></p></div>';
 }
 async function abrirCupo(boton){
@@ -833,10 +839,10 @@ async function abrirCupo(boton){
     const r = await jsonp({ accion: "usar", token });
     if (!r.ok || !r.cupo){
       return fallo(r.motivo === "agotado" ? "Este código ya alcanzó su número de usos. Si necesita responder, pida a Juan Boya un enlace nuevo."
-        : r.motivo === "vencido" ? "Este código venció. Pida a Juan Boya uno nuevo." : "Este código no existe. Revise que lo escaneó completo.");
+        : r.motivo === "vencido" ? "Este enlace venció. Si necesita la prueba, pida a Juan Boya uno nuevo." : "Este código no existe. Revise que lo escaneó completo.");
     }
     if (!r.datos && !CALIFICAR[r.a]) return fallo("La prueba de este código ya no está disponible.");
-    try { sessionStorage.setItem(CUPO_GUARDA + token, JSON.stringify({ a: r.a, datos: r.datos || "" })); } catch (e) {}
+    try { sessionStorage.setItem(CUPO_GUARDA + token, JSON.stringify({ a: r.a, datos: r.datos || "", t: Date.now() })); } catch (e) {}
     await abrirCupoDatos(r.a, r.datos);
   } catch (e) {
     fallo("No se pudo abrir la prueba (" + e.message + "). Revise la conexión e inténtelo de nuevo.");
