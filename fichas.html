@@ -171,7 +171,7 @@ function tarjeta(f){
     '<div class="meta">' + esc(PUBLICOS[f.p]) + (f.e ? " · " + esc(f.e) : "") + '</div>' +
     '<p>' + esc(f.d) + '</p>' +
     '<div class="pie"><a class="bt" href="' + g.pdf + f.k + '.pdf" target="_blank" rel="noopener" aria-label="Ver PDF: ' + esc(f.t) + '">Ver PDF</a>' +
-      (docente ? '<a class="bt" href="ficha.html?f=' + f.k + '&g=' + f.g + '" target="_blank" rel="noopener">En línea</a>' +
+      (docente ? '<a class="bt" href="ficha.html?f=' + f.k + '&g=' + f.g + '&ver=1" target="_blank" rel="noopener">En línea</a>' +
         '<button type="button" class="bt" data-compartir="' + f.g + ':' + f.k + '">Compartir</button>' : '') +
       (n ? '<button type="button" class="bt sec" data-usos aria-expanded="false">' + (n === 1 ? "1 plan" : n + " planes") + '</button>' : '') + '</div>' +
     (n ? '<ul class="usos" hidden>' + f.pl.map(p => '<li><a href="' + g.html + '#plan-' + esc(p[0]) + '" target="_blank" rel="noopener">' + esc(p[1]) + '</a><span>' + esc(p[2]) + '</span></li>').join("") + '</ul>' : '') +
@@ -261,8 +261,8 @@ $("#lista").addEventListener("click", ev => {
   const l = b.closest(".tarjeta").querySelector(".usos");
   l.hidden = !l.hidden; b.setAttribute("aria-expanded", String(!l.hidden));
 });
-/* Compartir una ficha suelta (solo Juan Boya): crea un código con el mismo Apps Script de los planes.
-   Cada teléfono gasta un uso; las que se llenan quedan recordadas allí aunque el código venza. */
+/* Compartir una ficha suelta (solo Juan Boya): las que se llenan, con su enlace directo;
+   las guías y los guiones, con un código del mismo Apps Script de los planes. */
 const ENLACES_URL = "https://script.google.com/macros/s/AKfycbzCEWqp8TupoFCb6VmPYnPKSLJjtmAL9WvGty0w0k6wO-Q2o1cm3H6izwCAp1AlmB7-Mw/exec";
 const FICHA_PUBLICA = "https://juanboya7.github.io/seminario-clinico/ficha.html";
 const secreto = () => { try { return localStorage.getItem("calificar-enlaces-secreto") || ""; } catch (e) { return ""; } };
@@ -292,11 +292,22 @@ async function crearCodigo(f, usos, dias){
   }
   throw new Error("no hubo respuesta; inténtelo de nuevo");
 }
+function mostrarEnlace(sale, url, frase){
+  sale.innerHTML = '<input id="com-url" readonly aria-label="Enlace" value="' + esc(url) + '"><div class="pie"><a class="bt" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(frase + "\n" + url) + '">Enviar por WhatsApp</a><button type="button" class="bt" id="com-copiar">Copiar</button></div>';
+  $("#com-copiar").addEventListener("click", async e => { const t = e.target; try { await navigator.clipboard.writeText(url); } catch (x) { $("#com-url").select(); document.execCommand("copy"); } t.textContent = "Copiado"; });
+}
 $("#lista").addEventListener("click", ev => {
   const b = ev.target.closest("[data-compartir]"); if (!b) return;
   const [g, k] = b.dataset.compartir.split(":"), f = FICHAS_INDICE.find(x => x.g === g && x.k === k), d = $("#compartir");
   const llenar = f.c !== "guia" && f.c !== "guion";
-  d.innerHTML = '<h2>' + esc(f.t) + '</h2><p>Cada teléfono gasta un uso.' + (llenar ? ' Quien la abra puede seguir llenándola aunque el código venza.' : '') + '</p>' +
+  // Las que se llenan no necesitan código: un solo enlace, que no vence.
+  if (llenar){
+    d.innerHTML = '<h2>' + esc(f.t) + '</h2><p>En el celular se abre para llenarla ahí mismo; en el computador, el PDF. No vence ni tiene límite de usos.</p><div id="com-sale"></div><div class="pie"><button type="button" class="bt sec" id="com-cerrar">Cerrar</button></div>';
+    mostrarEnlace($("#com-sale"), FICHA_PUBLICA + "?f=" + f.k + (f.g === "infancia" ? "&g=infancia" : ""), "Ficha para llenar en el celular: " + f.t);
+    d.showModal(); $("#com-cerrar").addEventListener("click", () => d.close());
+    return;
+  }
+  d.innerHTML = '<h2>' + esc(f.t) + '</h2><p>Cada vez que se abre gasta un uso.</p>' +
     '<label>Usos <input type="number" id="com-usos" min="1" max="500" value="5"></label><label>Días para abrirla <input type="number" id="com-dias" min="1" max="365" value="30"></label>' +
     '<div id="com-sale" role="status"></div><div class="pie"><button type="button" class="bt" id="com-crear">Crear enlace</button><button type="button" class="bt sec" id="com-cerrar">Cerrar</button></div>';
   d.showModal();
@@ -307,9 +318,7 @@ $("#lista").addEventListener("click", ev => {
     try {
       const url = await crearCodigo(f, +$("#com-usos").value || 5, +$("#com-dias").value || 30);
       if (!sale.isConnected) return;
-      const texto = (llenar ? "Ficha para llenar en el celular: " : "Guía para consultar en el celular: ") + f.t + "\n" + url;
-      sale.innerHTML = '<input id="com-url" readonly aria-label="Enlace" value="' + esc(url) + '"><div class="pie"><a class="bt" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(texto) + '">Enviar por WhatsApp</a><button type="button" class="bt" id="com-copiar">Copiar</button></div>';
-      $("#com-copiar").addEventListener("click", async e => { const t = e.target; try { await navigator.clipboard.writeText(url); } catch (x) { $("#com-url").select(); document.execCommand("copy"); } t.textContent = "Copiado"; });
+      mostrarEnlace(sale, url, "Guía para consultar en el celular: " + f.t);
       crear.textContent = "Crear otro";
     } catch (e) {
       crear.textContent = "Crear enlace";

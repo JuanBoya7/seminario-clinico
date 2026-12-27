@@ -77,15 +77,14 @@ En el mismo cuadro de exportación (solo con los botones activados):
 Ojo: el texto de los planes también está en la guía pública; lo que se controla es la
 copia que usted comparte, con sus notas y sus códigos.
 
-## Solo en línea: fichas y calificación sin PDF
+## Fichas y guías de un plan exportado
 
-La casilla **«Solo en línea (fichas y calificación, sin PDF)»** del cuadro de exportación
-hace que el plan (PDF o enlace) no lleve PDF de instrumentos ni de guías: las guías y los guiones pasan a su
-versión en línea (`ficha.html`) y los instrumentos solo conservan «Calificar en línea»,
-todos con código de cupo (Usos y Días). Las fichas de registro conservan su PDF, para que el paciente la imprima y la lleve consigo. En las fichas en línea, las guías y los guiones
-solo se leen (no se imprimen ni se copian) y los registros se exportan únicamente cuando
-están diligenciados. La dirección directa `ficha.html?f=…` solo abre en el navegador
-donde activó sus botones de compartir.
+- **Las fichas que se llenan no llevan código** (27 de diciembre de 2026). El mismo enlace, o su
+  QR, abre en el celular la ficha para llenar ahí mismo y en el computador su PDF rellenable. No
+  vence y sale igual aunque el plan lo descargue el paciente. Debajo queda «En PDF, para imprimir».
+- **Las guías, los guiones y la calificación** sí llevan código de cupo (Usos y Días) cuando está
+  marcada la casilla «Guías, guiones y calificación solo en línea (sin PDF)». Las guías y los
+  guiones en línea solo se leen: no se imprimen ni se copian.
 
 ## Pruebas comerciales con código
 

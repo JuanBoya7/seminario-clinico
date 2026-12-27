@@ -297,12 +297,16 @@ async function cargar(clave, guia){
   return r.json();
 }
 
-/* Acceso: con un código de cupo (?c=…, de un plan compartido por Juan Boya), que se gasta al
-   pulsar «Comenzar», o con la dirección directa (?f=…) solo en el navegador donde Juan Boya
-   activó sus botones de compartir. Una ficha que se llena gasta el código una vez por teléfono:
+/* Acceso: las fichas que se llenan abren sin código (?f=…, decisión de Juan Boya, 2026-12-27) y el
+   mismo enlace depende del equipo: en el celular, para llenarla ahí; en el computador, su PDF rellenable.
+   Las guías y los guiones necesitan un código de cupo (?c=…, de un plan compartido por Juan Boya), que se gasta al
+   pulsar «Comenzar», o el navegador donde Juan Boya
+   activó sus botones de compartir. Con &ver=1 abre siempre la versión en línea (su vista previa). Una ficha que se llena gasta el código una vez por teléfono:
    queda recordado en localStorage para volver a ella cada día; las guías, solo en la pestaña. El Apps Script es el de «Envio a Sheets/enlaces-unico-uso». */
 const ENLACES_URL = "https://script.google.com/macros/s/AKfycbzCEWqp8TupoFCb6VmPYnPKSLJjtmAL9WvGty0w0k6wO-Q2o1cm3H6izwCAp1AlmB7-Mw/exec";
 const CUPO_GUARDA = "ficha-cupo-";
+// Celular o tableta: se maneja con el dedo. Un portátil con pantalla táctil sigue siendo computador.
+const esCelular = () => matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const esDocente = () => { try { return !!localStorage.getItem("calificar-enlaces-secreto"); } catch (e) { return false; } };
 function jsonp(params){
   return new Promise((ok, mal) => {
@@ -347,11 +351,14 @@ function portadaCupo(token){
   const q = new URLSearchParams(location.search);
   if (q.get("c")) return portadaCupo(q.get("c"));
   const clave = q.get("f"), guia = q.get("g") === "infancia" ? "infancia" : "adultos";
-  if (!clave || !/^[a-z0-9-]{1,80}$/.test(clave) || !esDocente()){
-    app.innerHTML = '<h1>Ficha en línea</h1><p class="para">Para abrir una ficha, use el enlace o el código QR que recibió de Juan Boya.</p>';
-    return;
+  const cerrada = () => { app.innerHTML = '<h1>Ficha en línea</h1><p class="para">Para abrir una ficha, use el enlace o el código QR que recibió de Juan Boya.</p>'; };
+  if (!clave || !/^[a-z0-9-]{1,80}$/.test(clave)) return cerrada();
+  try {
+    const f = await cargar(clave, guia), ver = q.get("ver") === "1";
+    if (f.clase && f.clase !== "registro") return esDocente() ? pintar(f, guia) : cerrada();
+    if (!ver && !esCelular()) return location.replace((guia === "infancia" ? "fichas-infancia/" : "fichas/") + clave + ".pdf");
+    pintar(f, guia, ver && esDocente() ? "" : guia + ":" + clave);
   }
-  try { pintar(await cargar(clave, guia), guia); }
   catch (e){ app.innerHTML = '<h1>Ficha en línea</h1><p class="error">No se encontró esta ficha. Revise que el enlace esté completo.</p>'; }
 })();
 </script>

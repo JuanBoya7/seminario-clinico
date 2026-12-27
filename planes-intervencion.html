@@ -26871,7 +26871,11 @@ const fichasDe = claves => (claves || []).map(k => Object.assign({ k }, FICHAS[k
 const CLASE_FICHA = { guia: { ver: "Ver guía", et: "Guía de práctica" }, guion: { ver: "Ver guion", et: "Guion para el terapeuta" } };
 // En el PDF exportado las fichas se enlazan a su dirección pública: el PDF
 // circula solo, lejos de la carpeta fichas/.
-const urlFicha = k => (typeof CUPO_FICHA !== "undefined" && CUPO_FICHA[k] ? CUPO_FICHA[k].url : pdfFicha(k));
+// Las que se llenan van sin código a ficha.html: en el celular se llenan ahí y en el
+// computador abre su PDF. Las guías y los guiones, con código o, sin él, al PDF.
+const urlFicha = k => CUPO_FICHA[k] ? CUPO_FICHA[k].url : FICHAS[k] && !FICHAS[k].c
+  ? FICHA_PUBLICA + "?f=" + k + (GUIA_FICHAS === "infancia" ? "&g=infancia" : "") : pdfFicha(k);
+const qrDeFicha = f => CUPO_FICHA[f.k] || (!f.c && window.qrcode ? trazoQR(urlFicha(f.k)) : f);
 const pdfFicha = k => FICHAS_URL + k + ".pdf";
 /* QR de «Calificar en línea» con cupo (solo Juan Boya, con la clave guardada desde
    calificar.html en este navegador). Al exportar, cada instrumento calificable del
@@ -26889,10 +26893,10 @@ function controlesCupo(){
   if (!secretoCupo()) return "";
   return '<div class="exp-cupo" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0;font-size:13px;">' +
     '<label><input type="checkbox" data-cupo> Pruebas de uso libre también con cupo</label>' +
-    '<label><input type="checkbox" data-solo checked> Solo en línea (fichas y calificación, sin PDF)</label>' +
+    '<label><input type="checkbox" data-solo checked> Guías, guiones y calificación solo en línea (sin PDF)</label>' +
     '<label>Usos <input type="number" data-cupo-n min="1" max="500" value="20" style="width:4.5em"></label>' +
     '<label>Días <input type="number" data-cupo-d min="1" max="365" value="30" style="width:4em"></label>' +
-    '<span class="nota">Las pruebas comerciales y las fichas en línea siempre llevan cupo: cada código se abre ese número de veces y hasta esa fecha.</span>' +
+    '<span class="nota">Las pruebas comerciales, las guías y los guiones en línea siempre llevan cupo: cada código se abre ese número de veces y hasta esa fecha.</span>' +
     '<label>Días del enlace <input type="number" data-plan-dias min="1" max="365" value="30" style="width:4em"></label>' +
     '<button type="button" data-plan-enlace>Crear enlace del plan</button>' +
     '<span class="nota">En lugar del PDF: un enlace que muestra este plan hasta que vence.</span>' +
@@ -26969,11 +26973,10 @@ async function calcularCupos(id, caja){
   if (!SOLO_LINEA && !fichas.length) return res;
   await cargarQR();
   if (SOLO_LINEA){
-    // Todas las fichas de trabajo del plan (de cualquier opción de secuencia) pasan a su versión en línea.
+    // Las guías y los guiones del plan (de cualquier opción de secuencia) pasan a su versión en línea, con código.
+    // Las fichas que se llenan no lo necesitan: ver urlFicha.
     const acts = (par.p.actividades || []).concat(...(par.p.opciones || []).map(o => o.actividades || []));
-    // Las que se llenan van con su versión para el celular y conservan además el enlace a su PDF
-    // (para quien prefiera imprimirla); las guías y los guiones (FICHAS[k].c), solo en línea.
-    const claves = [...new Set(acts.flatMap(a => a.fichas || []))].filter(k => FICHAS[k]);
+    const claves = [...new Set(acts.flatMap(a => a.fichas || []))].filter(k => FICHAS[k] && FICHAS[k].c);
     const venceF = new Date(Date.now() + dias * 86400000).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
     // Todos los códigos a la vez: el Apps Script los ordena con su candado.
     await Promise.all(claves.map(async k => {
@@ -27007,6 +27010,7 @@ function cuposDe(id, caja){
   return p;
 }
 function precrearCupos(id, caja){
+  cargarQR().catch(() => {});   // para los QR de las fichas que se llenan
   if (!secretoCupo() || caja._cupos) return;
   cuposDe(id, caja).catch(() => {});
 }
@@ -27023,6 +27027,7 @@ async function exportarPlan(id, caja, notas, boton){
     catch (e) { alert("No se pudieron crear los QR con cupo: " + e.message + ". El PDF no se generó."); return; }
     finally { boton.disabled = false; boton.textContent = texto; }
   } else { CUPO_QR = {}; CUPO_FICHA = {}; SOLO_LINEA = false; }
+  if (!window.qrcode) await cargarQR().catch(() => {});
   construirHoja(id, opcionesDe(caja), notas);
   const clavePDF = "";   // el PDF ya no lleva contraseña: la casilla es de las pruebas comerciales
   if (ES_MOVIL || clavePDF) { compartirHoja(id, boton, clavePDF); return; }
@@ -27052,6 +27057,7 @@ async function crearEnlacePlan(id, caja, boton){
   try {
     if (!window.crypto || !crypto.subtle) throw new Error("este navegador no puede cifrar");
     await prepararCupos(id, caja);
+    await cargarQR().catch(() => {});
     const notas = caja.querySelector("[data-notas]").value;
     guardarNotas(id, notas);
     construirHoja(id, opcionesDe(caja), notas);
@@ -27960,14 +27966,14 @@ function construirHoja(id, o, notas){
     const vistas = new Set(), fs = [];
     op.actividades.forEach(a => fichasDe(a.fichas).forEach(f => { if (!vistas.has(f.k)){ vistas.add(f.k); fs.push(f); } }));
     if (fs.length){
-      h += '<h2>Fichas del plan</h2><p class="h-fichas-int">Son fichas elaboradas para esta guía a partir de las actividades del plan; no forman parte del material de sus autores. ' + (fs.some(f => CUPO_FICHA[f.k] && !f.c) ? 'Las que se llenan guardan lo anotado en el celular y también están en PDF; las guías de práctica y los guiones para el terapeuta se leen y se siguen. Todas se abren' : fs.some(f => f.c) ? 'Las fichas de registro son PDF rellenables; las guías de práctica y los guiones para el terapeuta se leen y se siguen. Todas se abren' : 'Cada ficha es un PDF rellenable. Se abre') + ' con un clic en su nombre o escaneando el código con el celular.</p>' +
+      h += '<h2>Fichas del plan</h2><p class="h-fichas-int">Son fichas elaboradas para esta guía a partir de las actividades del plan; no forman parte del material de sus autores. ' + (fs.some(f => !f.c) ? 'Las que se llenan se abren en el celular para anotar ahí mismo, y en el computador como PDF rellenable' + (fs.some(f => f.c) ? '; las guías de práctica y los guiones para el terapeuta se leen y se siguen' : '') + '. Se abren' : 'Las guías de práctica y los guiones para el terapeuta se leen y se siguen. Se abren') + ' con un clic en su nombre o escaneando el código con el celular.</p>' +
         '<div class="h-fichas">' + fs.map(f =>
-          '<div class="h-ficha">' + qrFicha(CUPO_FICHA[f.k] || f) + '<div>' +
+          '<div class="h-ficha">' + qrFicha(qrDeFicha(f)) + '<div>' +
             (CLASE_FICHA[f.c] ? '<div class="fc">' + CLASE_FICHA[f.c].et + '</div>' : '') +
             '<a class="ft" href="' + urlFicha(f.k) + '">' + escapar(f.t) + '</a>' +
             '<div class="fd">' + escapar(f.d) + '</div>' +
             '<div class="fu">' + escapar(urlFicha(f.k)) + '</div>' +
-            (CUPO_FICHA[f.k] && !f.c ? '<div class="fu"><a href="' + pdfFicha(f.k) + '">En PDF, para imprimir</a></div>' : '') +
+            (!f.c ? '<div class="fu"><a href="' + pdfFicha(f.k) + '">En PDF, para imprimir</a></div>' : '') +
           '</div></div>').join("") + '</div>';
     }
   }
