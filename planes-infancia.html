@@ -19014,7 +19014,7 @@ async function crearCupo(f, usos, dias, destino){
   for (let i = 0; i < 20; i++){
     await new Promise(r => setTimeout(r, 1500));
     const r = await jsonpCupo({ accion: "existe", token, secreto: secretoCupo() }).catch(() => ({}));
-    if (r.motivo === "secreto") throw new Error("la clave de Juan Boya no es correcta (actívela de nuevo en calificar.html)");
+    if (r.motivo === "secreto") throw new Error("la clave de Juan Boya no es correcta (cámbiela en fichas.html, con el botón Compartir)");
     if (r.ok) return (destino || CALIF_PUBLICO) + "?c=" + token + (f.frag ? "#" + f.frag : "");
   }
   throw new Error("no se pudo guardar el enlace");
@@ -19146,7 +19146,7 @@ async function crearEnlacePlan(id, caja, boton){
     for (let i = 0; i < 10 && !ok; i++){
       await new Promise(r => setTimeout(r, 1500));
       const r = await jsonpCupo({ accion: "existe", token, secreto: secretoCupo() }).catch(() => ({}));
-      if (r.motivo === "secreto") throw new Error("la clave de Juan Boya no es correcta (actívela de nuevo en calificar.html)");
+      if (r.motivo === "secreto") throw new Error("la clave de Juan Boya no es correcta (cámbiela en fichas.html, con el botón Compartir)");
       ok = !!r.ok;
     }
     if (!ok) throw new Error("no se pudo guardar el plan");

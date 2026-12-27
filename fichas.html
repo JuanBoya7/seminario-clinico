@@ -67,7 +67,7 @@ h1{font-size:clamp(24px,3vw,34px); line-height:1.2;}
 .bt:hover{background:var(--accent-soft);}
 #compartir{width:min(94vw,440px); border:1px solid var(--border); border-radius:14px; padding:20px; color:var(--ink);} #compartir::backdrop{background:rgba(16,40,44,.45);}
 #compartir h2{font-size:19px; margin:0 0 12px;} #compartir label{display:inline-block; margin:0 14px 12px 0; font-size:14px;} #compartir input[type=number]{font:inherit; width:4.6em; padding:6px; border:1px solid var(--border); border-radius:8px;}
-#compartir #com-url{width:100%; font:inherit; font-size:13px; padding:9px; border:1px solid var(--border); border-radius:8px;} #compartir .pie{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;} #compartir p{font-size:13.5px; color:var(--ink-soft); margin:0 0 12px;}
+#compartir #com-url, #compartir #com-clave{width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:9px; border:1px solid var(--border); border-radius:8px;} #compartir .pie{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;} #compartir p{font-size:13.5px; color:var(--ink-soft); margin:0 0 12px;}
 .bt.sec{border-color:var(--border); font-weight:500; color:var(--ink-soft);}
 .usos{margin:10px 0 0; padding:9px 0 0; border-top:1px solid hsl(var(--h) 42% 84%); list-style:none; font-size:13px; line-height:1.4;}
 .usos li{margin:0 0 6px;}
@@ -287,7 +287,7 @@ async function crearCodigo(f, usos, dias){
   for (let i = 0; i < 20; i++){
     await new Promise(r => setTimeout(r, 1500));
     const r = await preguntar({ accion: "existe", token, secreto: secreto() });
-    if (r.motivo === "secreto") throw new Error("la clave no es correcta; actívela de nuevo en calificar.html");
+    if (r.motivo === "secreto") throw Object.assign(new Error("la clave no coincide"), { clave: true });
     if (r.ok) return FICHA_PUBLICA + "?c=" + token;
   }
   throw new Error("no hubo respuesta; inténtelo de nuevo");
@@ -311,7 +311,16 @@ $("#lista").addEventListener("click", ev => {
       sale.innerHTML = '<input id="com-url" readonly aria-label="Enlace" value="' + esc(url) + '"><div class="pie"><a class="bt" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(texto) + '">Enviar por WhatsApp</a><button type="button" class="bt" id="com-copiar">Copiar</button></div>';
       $("#com-copiar").addEventListener("click", async e => { const t = e.target; try { await navigator.clipboard.writeText(url); } catch (x) { $("#com-url").select(); document.execCommand("copy"); } t.textContent = "Copiado"; });
       crear.textContent = "Crear otro";
-    } catch (e) { sale.textContent = "No se pudo crear el enlace: " + e.message + "."; crear.textContent = "Crear enlace"; }
+    } catch (e) {
+      crear.textContent = "Crear enlace";
+      if (e.clave){
+        sale.innerHTML = '<label for="com-clave">La clave guardada en este navegador no coincide. Escriba la actual (SECRETO) y se creará el enlace.</label><input type="password" id="com-clave" autocomplete="off"><div class="pie"><button type="button" class="bt" id="com-guardar">Guardar clave</button></div>';
+        const c = $("#com-clave"), guardar = () => { if (!c.value.trim()) return c.focus(); try { localStorage.setItem("calificar-enlaces-secreto", c.value.trim()); } catch (x) {} crear.disabled = false; crear.click(); };
+        $("#com-guardar").addEventListener("click", guardar);
+        c.addEventListener("keydown", k => { if (k.key === "Enter"){ k.preventDefault(); guardar(); } });
+        c.focus();
+      } else sale.textContent = "No se pudo crear el enlace: " + e.message + ".";
+    }
     crear.disabled = false;
   });
 });
