@@ -297,19 +297,19 @@ function algoAnotado(){
 }
 function avisoNavegador(){
   if (CAJON !== localStorage) return '<p class="m-aviso">Vista previa: en este navegador, lo que escriba se borra al cerrar la pestaña.</p>';
-  const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua);
-  if (/FBAN|FBAV|Instagram|; wv\)/.test(ua)) return '<p class="m-aviso">' + usted("Abra", "Abre") + ' esta página en ' + (ios ? "Safari" : "Chrome") + ' (menú de la esquina, «Abrir en el navegador») para que sus anotaciones queden siempre en el mismo sitio.</p>'.replace("sus", usted("sus", "tus"));
+  const ua = navigator.userAgent;
+  if (/FBAN|FBAV|Instagram|; wv\)/.test(ua)) return '<p class="m-aviso">' + usted("Abra", "Abre") + ' esta página en el navegador del teléfono (menú de la esquina, «Abrir en el navegador») para que sus anotaciones queden siempre en el mismo sitio.</p>'.replace("sus", usted("sus", "tus"));
   return "";
 }
 /* Opcional, plegado al final: un ícono en la pantalla de inicio. En iPhone conviene ponerlo antes de la
-   primera anotación, porque el sistema puede abrirlo con un guardado aparte del de Safari. */
+   primera anotación, porque el sistema puede abrirlo con un guardado aparte del que usa el navegador. Sin nombrar Safari ni Chrome: vale para cualquiera (Juan, 2026-12-27). */
 function ponerIcono(){
   const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua);
   if (CAJON !== localStorage || /FBAN|FBAV|Instagram|; wv\)/.test(ua) || !DEFS.some(esPrincipal) || navigator.standalone || matchMedia("(display-mode: standalone)").matches || !matchMedia("(pointer: coarse)").matches) return "";
   if (ios && algoAnotado()) return "";
   return '<details class="m-ayuda m-nota"><summary>Tenerla en la pantalla de inicio (opcional)</summary><p>' + (ios
-    ? usted("Toque", "Toca") + ' el botón Compartir de Safari y luego «Agregar a inicio». ' + usted("Hágalo", "Hazlo") + ' antes de la primera anotación y ' + usted("ábrala", "ábrela") + ' siempre desde ese ícono.'
-    : usted("Abra", "Abre") + ' el menú ⋮ del navegador y ' + usted("elija", "elige") + ' «Agregar a la pantalla principal».') + '</p></details>';
+    ? usted("Toque", "Toca") + ' el botón Compartir del navegador y luego «Agregar a inicio». ' + usted("Hágalo", "Hazlo") + ' antes de la primera anotación y ' + usted("ábrala", "ábrela") + ' siempre desde ese ícono.'
+    : usted("Abra", "Abre") + ' el menú del navegador (⋮ o ☰) y ' + usted("elija", "elige") + ' «Agregar a la pantalla principal».') + '</p></details>';
 }
 function tarjeta(d, e, i){
   return '<button type="button" class="m-tar" data-abrir="' + d.id + '" data-id="' + e.id + '"><b>' + (esPrincipal(d) ? esc(diaCorto(e.f) + (d.conHora && e.h ? ", " + hora12(e.h) : "")) : (d.numerada ? (i + 1) + ". " : "") ) + '</b><span>' + esc(resumen(d, e)) + '</span></button>';
