@@ -12,7 +12,7 @@ const ETQ = {
   "C. Lo que sentí (una palabra) e intensidad (0 a 10)": "corto@Lo que sentí, en una palabra + esc=0~10@Intensidad",
   "Situación y emoción (0 a 10)": "texto@Situación y emoción + esc=0~10@Intensidad",
   "Lo que comí y bebí": "texto + opc=Comida|Refrigerio u otro",
-  "*": "sino@Lo sentí excesivo (*)", "V / L": "varias=V: vomité|L: laxantes",
+  "*": "sino@En ese momento lo sentí excesivo", "V / L": "varias=V: vomité|L: laxantes",
   "¿Me acercó o me alejó de lo que me importa?": "opc=Me acercó|Me alejó",
   "Creencia de fondo y cuánto la creo (0 a 100)": "texto@Creencia de fondo + esc=0~100@Cuánto la creo",
   "Creencia nueva y cuánto la creo (0 a 100)": "texto@Creencia nueva + esc=0~100@Cuánto la creo",
@@ -80,10 +80,11 @@ const ETQ = {
 };
 /* t: por tabla (en orden). cols: columnas para el celular en lugar de las del papel.
    matriz: filas que se marcan cada vez. varios: más de una anotación por día.
-   lista: filas sin fecha. omitir: campos que en el celular ya da la fecha de cada anotación. */
+   lista: filas sin fecha. orden: columna que ordena la lista de menor a mayor. omitir: campos que en el celular ya da la fecha de cada anotación. */
 const ESTRUCTURA = {
   "registro-actividad-animo": { solo: "adultos", t: [{ cols: ["Día y hora", "Qué estuve haciendo", "Ánimo durante la actividad (0 a 10)", "Va con algo que me importa (S/N)"] }] },
   "registro-alimentacion": { omitir: ["Día y fecha"], t: [{ hora: "Hora" }] },
+  "jerarquia-exposicion": { t: [{ orden: "Ansiedad esperada (0 a 100)" }] },
   "registro-consumo": { t: [{ hora: "Hora" }] },
   "registro-datos-positivos": { t: [{ varios: true }] },
   "registro-micciones": { t: [{ dia: true }] }, "registro-bano": { t: [{ dia: true }] }, "grafico-animo": { t: [{ dia: true }] },
@@ -168,7 +169,7 @@ function describirTabla(b, cfg, esRegistro){
   }
   if (!fijas.length && (b.filas || 1) === 1) return { modo: "campos", cols };
   if (numeros || !fijas.length){
-    return { modo: "lista", cols: numeros ? cols.slice(1) : cols, numerada: !!numeros };
+    return { modo: "lista", cols: numeros ? cols.slice(1) : cols, numerada: !!numeros, orden: cfg.orden };
   }
   return { modo: "filas", cols: cols.slice(1), filas: fijas };
 }

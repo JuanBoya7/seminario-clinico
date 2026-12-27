@@ -77,7 +77,8 @@ function pieza(p, v, dat, rot, usados){
 // «Emoción e intensidad» sobra encima de «Emoción» e «Intensidad».
 const sobra = (et, partes) => partes.length > 1 && !!partes[0].et && et.toLowerCase().startsWith(partes[0].et.toLowerCase());
 const titulo = c => c.et in ALIAS ? ALIAS[c.et] : c.et;
-const campo = (et, partes, obj, clave, usados) => '<div class="m-campo">' + (sobra(et, partes) || !titulo({ et }) ? "" : '<div class="m-et">' + esc(titulo({ et })) + '</div>') + control(partes, obj, clave, et, usados) + '</div>';
+const pista = et => { const p = ((F.celular || {}).pistas || {})[et]; return p ? '<p class="m-pista">' + esc(p) + '</p>' : ""; };
+const campo = (et, partes, obj, clave, usados) => '<div class="m-campo">' + (sobra(et, partes) || !titulo({ et }) ? "" : '<div class="m-et">' + esc(titulo({ et })) + '</div>') + pista(et) + control(partes, obj, clave, et, usados) + '</div>';
 function poner(el, v){
   const R = RUTAS[el.dataset.r], j = +el.dataset.j, n = R.partes.length;
   if (n > 1){ const a = Array.isArray(R.obj[R.clave]) ? R.obj[R.clave] : []; while (a.length < n) a.push(""); a[j] = v; R.obj[R.clave] = a; }
@@ -252,10 +253,13 @@ function inicio(){
   if (F.tipo !== "registro" && F.bloques.slice(0, Math.max(0, ppal)).some((b, i) => DEFS[i] || b.t === "campos")) ppal = -1;
   const est = estructuraDe(F.clave, GUIA);
   const hayAlgo = algoAnotado();
-  const como = (F.como || []).map(c => '<li>' + esc(c) + '</li>').join("");
+  // «celular»: textos cortos de la ficha (celular.py). Lo que no hace falta para llenarla va al final, cerrado.
+  const cel = F.celular, notas = (cel && cel.notas) || [];
+  ordenar();
+  const como = ((cel || F).como || []).map(c => '<li>' + esc(c) + '</li>').join("");
   let h = '<main class="movil"><header class="m-cab"><span class="chip"><span class="pto"></span>' + esc(PUBLICOS[F.publico] || PUBLICOS.adultos) + '</span><h1>' + esc(F.titulo) + '</h1></header>' + avisoNavegador();
   if (ppal > -1) h += '<section class="m-ppal">' + tablaInicio(DEFS[ppal], true) + '</section>';
-  h += '<details class="m-ayuda"' + (hayAlgo ? "" : " open") + '><summary>Para qué sirve y cómo se llena</summary><p>' + esc(F.para) + '</p>' + (como ? '<ul>' + como + '</ul>' : '') + (ppal > -1 && F.tipo === "registro" ? '<p>' + usted("Ponga", "Pon") + ' una alarma en el teléfono a la hora de llenarla: ayuda a no olvidarla.</p>' : '') + ilustraciones() + '</details>';
+  h += '<details class="m-ayuda"' + (hayAlgo ? "" : " open") + '><summary>Para qué sirve y cómo se llena</summary>' + (cel ? ilustraciones() : '') + '<p>' + esc((cel || F).para) + '</p>' + (como ? '<ul>' + como + '</ul>' : '') + (!cel && ppal > -1 && F.tipo === "registro" ? '<p>' + usted("Ponga", "Pon") + ' una alarma en el teléfono a la hora de llenarla: ayuda a no olvidarla.</p>' : '') + (cel ? '' : ilustraciones()) + '</details>';
   let nOtros = 0;
   F.bloques.forEach((b, i) => {
     if (i === ppal) return;
@@ -270,6 +274,7 @@ function inicio(){
   h += '<div class="m-acc"><button type="button" class="m-pri" data-hacer="enviar"' + (hayAlgo ? "" : " disabled") + '>Enviar</button>' +
     '<button type="button" class="m-sec" data-hacer="hoja"' + (hayAlgo ? "" : " disabled") + '>Ver completa o guardar en PDF</button>' +
     (hayAlgo ? '<button type="button" class="m-txt" data-hacer="borrar">Borrar todo lo anotado</button>' : '') + '</div>' +
+    notas.map(n => '<details class="m-ayuda m-nota"><summary>' + esc(n[0]) + '</summary>' + n[1].map(p => '<p>' + esc(p) + '</p>').join("") + '</details>').join("") +
     '<div class="pie">Fuente: ' + esc(F.fuente || "") + '<br>Ficha elaborada por Juan Boya Guerra para ' + (GUIAS[GUIA] || GUIAS.adultos) + '.</div></main>' +
     (CAPA ? '' : '<span id="guardado" class="m-guardado flota" role="status"></span>');
   app.innerHTML = h;
@@ -277,8 +282,12 @@ function inicio(){
   app.querySelectorAll("[data-otros]").forEach(o => llenarOtros(o, true));
   app.querySelectorAll(".movil textarea").forEach(crecer);
 }
+/* Las listas con «orden» (la jerarquía) quedan de menor a mayor; lo que no tiene puntaje, al final. */
+function ordenar(){
+  DEFS.filter(d => d && d.orden).forEach(d => { const n = e => vacio(e.c[d.orden]) ? Infinity : +e.c[d.orden]; filasDe(d.id).sort((a, b) => n(a) === n(b) ? 0 : n(a) - n(b)); });
+}
 function ilustraciones(){
-  const il = F.ilustracion_como || F.ilustracion;
+  const il = (F.celular || {}).ilustracion || F.ilustracion_como || F.ilustracion;
   return il ? '<div class="franja"><img src="' + IMGDIR + esc(il.archivo) + '" alt=""><div class="rots" style="grid-template-columns:repeat(' + Math.max(1, (il.rotulos || []).length) + ',1fr)">' +
     (il.rotulos || []).map(r => '<span>' + esc(Array.isArray(r) ? r[0] : r) + '</span>').join("") + '</div></div>' : "";
 }
@@ -334,12 +343,13 @@ function filaFija(d, i){ const l = filasDe(d.id); let e = l.find(x => x.id === "
 /* ---- Lo que muestran los días juntos ---- */
 function resumenSueno(l){
   if (!estructuraDe(F.clave, GUIA).sueno) return "";
-  const p = promedioSueno(l.slice(0, 7)); return p ? '<p class="m-prom">' + p + '</p>' : "";
+  const p = promedioSueno(l.slice(0, 7), true); return p ? '<p class="m-prom">' + p + '</p>' : "";
 }
-function promedioSueno(l){
+// La eficiencia le sirve al terapeuta: va en lo que se envía y en la ficha completa, no en la pantalla principal.
+function promedioSueno(l, corto){
   const ok = l.filter(e => +e.c["Tiempo en cama"] && !vacio(e.c["Tiempo dormido"])); if (!ok.length) return "";
   const s = k => ok.reduce((a, e) => a + +e.c[k], 0), cama = s("Tiempo en cama"), dorm = s("Tiempo dormido");
-  return "Promedio de " + (ok.length === 1 ? "1 noche" : ok.length + " noches") + ": " + duracion(cama / ok.length) + " en cama, " + duracion(dorm / ok.length) + " de sueño, eficiencia del sueño de " + Math.round(dorm / cama * 100) + " %.";
+  return "Promedio de " + (ok.length === 1 ? "1 noche" : ok.length + " noches") + ": " + duracion(cama / ok.length) + " en cama" + (corto ? " y " : ", ") + duracion(dorm / ok.length) + " de sueño" + (corto ? "." : ", eficiencia del sueño de " + Math.round(dorm / cama * 100) + " %.");
 }
 function evolucion(d, orden){
   if (d.modo !== "fecha" || orden.length < 3) return "";
@@ -394,7 +404,7 @@ function textoFicha(){
   return t.join("\n\n");
 }
 const lineas = (d, e, sola) => colsDe(d).map(c => {
-  const s = sobra(c.et, c.partes) && !vacio(parteDe(e.c[c.clave], 0, 2)), v = decir(c.partes, e.c[c.clave], s), r = s ? c.partes[0].et : sinParentesis(titulo(c)).replace(/[:.]$/, "");
+  const s = sobra(c.et, c.partes) && !vacio(parteDe(e.c[c.clave], 0, 2)), v = decir(c.partes, e.c[c.clave], s), r = s ? c.partes[0].et : sinParentesis(titulo(c) || c.partes[0].et || "").replace(/[:.]$/, "");
   return v ? (sola || !r ? v : r + (/\?$/.test(r) ? " " : ": ") + v) : "";
 }).filter(Boolean).join("\n");
 function selectorPeriodo(){
@@ -417,7 +427,7 @@ function verHoja(){
     if (d && d.modo === "campos") h += d.cols.map(c => dato(c.et, decir(c.partes, EST.campos[d.id + ":" + c.clave]))).join("");
     else if (d && d.modo === "filas") h += cuadro([""].concat(d.cols.map(c => c.et)), d.filas.map((f, k) => [f].concat(d.cols.map(c => decir(c.partes, filaFija(d, k).c[c.clave])))));
     else if (d && d.modo === "matriz"){ const l = elegidas(d); if (l.length) for (let k = 0; k < l.length; k += 7) h += cuadro([d.rotulo].concat(l.slice(k, k + 7).map(e => diaCorto(e.f))), colsDe(d).map(c => [c.et].concat(l.slice(k, k + 7).map(e => decir(c.partes, e.c[c.clave]))))); }
-    else if (d){ const l = elegidas(d), f = d.modo === "fecha"; if (l.length) h += cuadro((f ? ["Día"] : d.numerada ? ["N.º"] : []).concat(d.cols.map(c => c.et)), l.map((e, k) => (f ? [diaCorto(e.f) + (d.conHora && e.h ? ", " + hora12(e.h) : "")] : d.numerada ? [String(k + 1)] : []).concat(d.cols.map(c => decir(c.partes, e.c[c.clave]))))); }
+    else if (d){ const l = elegidas(d), f = d.modo === "fecha"; if (l.length) h += cuadro((f ? ["Día"] : d.numerada ? ["N.º"] : []).concat(d.cols.map(c => titulo(c) ? c.et : c.partes[0].et)), l.map((e, k) => (f ? [diaCorto(e.f) + (d.conHora && e.h ? ", " + hora12(e.h) : "")] : d.numerada ? [String(k + 1)] : []).concat(d.cols.map(c => decir(c.partes, e.c[c.clave]))))); }
     else if (b.t === "campos") h += CAMPOS[i].map(c => est.sueno && est.omitir.includes(c.et) ? dato(c.et, promedioSueno(elegidas(DEFS.find(esPrincipal)))) : (est.omitir || []).includes(c.et) ? "" : dato(c.et, decir(c.partes, EST.campos[c.clave]))).join("");
     else if (CON_DATOS.includes(b.t)) h += '<div data-otros="' + b.t + (nOtros++) + '" inert>' + BLOQUES[b.t](b) + '</div>';
     else if (b.t === "titulo") h += BLOQUES.titulo(b);
