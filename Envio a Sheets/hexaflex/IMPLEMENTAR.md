@@ -4,7 +4,7 @@
 2. En el selector de funciones, elijan **prepararHoja** y pulsen **Ejecutar**. Autoricen el acceso de su propio proyecto cuando Google lo solicite. Solo deben ejecutarla una vez; repetirla conserva la misma hoja.
 3. Abran el **Registro de ejecución**: allí aparecerá el enlace de la hoja. Si el proyecto se creó desde una hoja (Extensiones → Apps Script), es esa misma hoja; solo un proyecto independiente crea una aparte. Mantengan su acceso privado. Se crearán pestañas independientes para 901, 902, 903 y Práctica II.
 4. Elijan **Implementar → Nueva implementación → Aplicación web**. Ejecutar como: **yo**. Acceso: **Cualquier usuario** (según las opciones habilitadas por la cuenta institucional). Esa opción permite recibir formularios, no hace pública la hoja. Google puede pedir que autoricen la ejecución.
-5. Copien la URL final, terminada en **/exec**, y compártanla en este chat para conectarla y verificarla. La URL institucional debe tener la forma `https://script.google.com/a/macros/areandina.edu.co/s/…/exec`.
+5. Copien la URL final, terminada en **/exec**, y compártanla en este chat para conectarla y verificarla. Desde el 2026-12-27 el receptor está en la cuenta personal de Juan y la URL tiene la forma `https://script.google.com/macros/s/…/exec`; en una cuenta institucional sería `https://script.google.com/a/macros/areandina.edu.co/s/…/exec`.
 
 Si el proyecto pertenece a otra cuenta, conserven el dominio que Google entregue. Si la cuenta restringe el acceso a miembros de la institución, los estudiantes necesitarán sesión de esa cuenta; indiquen esa restricción al compartir la URL.
 

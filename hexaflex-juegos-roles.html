@@ -1345,7 +1345,7 @@ const ERRORES_VALORACION = [
 ];
 
 // Receptor de Apps Script de las valoraciones ACT (Envio a Sheets/hexaflex).
-const ENVIO_URL = "https://script.google.com/a/macros/areandina.edu.co/s/AKfycbyKX1_5yvXcyXTFWvncatq2Q4IwiHkHzwaEDTw0lqfBcZI5nlYP2XIyVuqvKD_DNlWGQg/exec";
+const ENVIO_URL = "https://script.google.com/macros/s/AKfycby8Uze7DPRwjy8sg-KoY8Iz9QkVpNW75vzPfjdD3h5cMVAit5x4L4Gh4w72JRBTdCTucg/exec";
 
 const ENCUADRE = "<details class=\"frame-guide\" open><summary>Antes de empezar · Encuadre de la conversación</summary><div class=\"frame-body\"><p>Representen un inicio cálido antes de entrar en el ejercicio. Si es un primer encuentro, quien hace de terapeuta se presenta y explica su papel; si es una continuación, pregunta cómo llega la persona y retoma lo anterior.</p><ol><li><strong>Reciban y escuchen.</strong> Dejen espacio para su motivo de consulta y reconozcan lo que está viviendo.<q>Gracias por contármelo. Quisiera entender mejor qué te preocupa.</q></li><li><strong>Acuerden el foco y el tiempo.</strong> Elijan juntos qué abordar en esta escena breve y reserven un momento para cerrar.<q>¿Te parece que hoy nos centremos en esto y al final revisemos qué te llevas?</q></li><li><strong>Anticipen cómo trabajarán.</strong> Expliquen que primero conversarán y después podrán ensayar un recurso, si tiene sentido para su situación.<q>Quisiera proponerte un ejercicio y luego conversar sobre cómo te resultó.</q></li><li><strong>Pidan acuerdo y permitan ajustes.</strong> Comprueben si desea probarlo; puede preguntar, cambiar la propuesta o detenerla.<q>¿Te parece probarlo? Si algo no te ayuda, me lo dices y lo ajustamos.</q></li></ol><p class=\"frame-ref\">Harris (2009), cap. 5: establecimiento de la relación, acuerdo sobre el trabajo y estructura de las sesiones. Adaptación para el juego de roles.</p></div></details>";
 
@@ -1964,7 +1964,7 @@ async function guardarValoracion(){
 function cargaUtil(){
   const p = Number(val.proceso);
   return {
-    tipo: "hexaflex", version: 2, curso: "SPI-2026-2", cursoGrupo: val.curso,
+    tipo: "hexaflex", version: 2, curso: "SPI-2027-1", cursoGrupo: val.curso,
     grupo: Number(val.grupo), grupoObservador: Number(val.observador), proceso: p,
     marcas: marcasCompletas(),
     // Los títulos solo sirven para el resumen que muestra la ventana de confirmación.

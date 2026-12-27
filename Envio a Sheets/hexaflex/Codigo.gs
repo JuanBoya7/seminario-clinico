@@ -1,8 +1,9 @@
+/** @OnlyCurrentDoc */  // El permiso de Google queda limitado a la hoja de este proyecto.
 // Receptor independiente de las valoraciones de juegos de roles ACT.
 // Pegar en el proyecto del docente. Ejecutar prepararHoja una vez.
 // Los envíos van a la hoja unida al proyecto (Extensiones → Apps Script); queda privada en la
 // cuenta que ejecuta prepararHoja.
-var CURSOS = {'SPI-2026-2':['901','902','903'], 'PII-2026-B':['Práctica II']};
+var CURSOS = {'SPI-2027-1':['901','902','903'], 'PII-2026-B':['Práctica II']};
 var PROCESOS = ['Aceptación','Defusión cognitiva','Contacto con el presente','Yo como contexto','Valores','Acción comprometida'];
 var COLUMNAS = ['Fecha de envío','ID de envío','Curso','Grupo observado','Proceso','Grupo observador',
   '1. Encuadre y acuerdo','2. Escucha y conexión con el caso','3. Foco del proceso',
@@ -42,7 +43,7 @@ function pestana_(libro, nombre, cols) {
   return hoja;
 }
 function nombrePestana_(d) {
-  var base = d.curso === 'SPI-2026-2' ? d.cursoGrupo : 'Práctica II';
+  var base = d.curso === 'SPI-2027-1' ? d.cursoGrupo : 'Práctica II';
   return d.version === 2 ? base + ' Valoración ACT' : base + ' ACT';
 }
 
@@ -56,7 +57,7 @@ function prepararHoja() {
   props.setProperty('ACT_HOJA_ID', libro.getId());
   Object.keys(CURSOS).forEach(function(curso) {
     CURSOS[curso].forEach(function(grupo) {
-      var nombre = curso === 'SPI-2026-2' ? grupo + ' ACT' : 'Práctica II ACT';
+      var nombre = curso === 'SPI-2027-1' ? grupo + ' ACT' : 'Práctica II ACT';
       var hoja = libro.getSheetByName(nombre) || libro.insertSheet(nombre);
       if (hoja.getLastRow() === 0) {
         hoja.appendRow(COLUMNAS);

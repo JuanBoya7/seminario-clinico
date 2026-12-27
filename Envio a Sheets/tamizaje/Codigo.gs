@@ -1,3 +1,4 @@
+/** @OnlyCurrentDoc */  // El permiso de Google queda limitado a la hoja de este proyecto.
 /**
  * Receptor del tamizaje SRQ
  * =========================
@@ -41,7 +42,7 @@ var ID_HOJA = '';
 // No es seguridad real (la URL viaja dentro del HTML y es visible); solo evita
 // que un envío accidental o de otra asignatura ensucie la hoja.
 var CURSOS = {
-  'SPI-2026-2': ['901', '902', '903'],   // Seminario Profesional I - Clínico (FUAA)
+  'SPI-2027-1': ['901', '902', '903'],   // Seminario Profesional I - Clínico (FUAA)
   'PII-2026-B': ['Práctica II']          // Práctica II - Clínica (UDES)
 };
 

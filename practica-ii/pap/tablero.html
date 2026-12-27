@@ -299,15 +299,10 @@ td.vacio{color:var(--ink-faint); font-style:italic;}
 const ENVIO = {
   // Misma URL que la hoja del observador: la del proyecto de Apps Script DEL
   // SIMULACRO, distinto del de los análisis de caso.
-  url: "https://script.google.com/a/macros/areandina.edu.co/s/AKfycbzkRbltrAH6gUUoPnUngoKrbPAcD8umATgumhwqp-VKB9rTGLIuCwM_M8INtJuHliTc/exec",
-  // La dirección es la forma "de dominio" (/a/macros/DOMINIO/s/…), no la corta
-  // (/macros/s/…) que entrega Apps Script al publicar. El receptor pertenece a una
-  // cuenta de Workspace, y ahí la forma corta solo resuelve si el navegador NO
-  // tiene sesión de Google abierta; con sesión, Google la enruta por Drive y
-  // devuelve "No se puede abrir el archivo". La de dominio funciona en los dos
-  // casos —comprobado con sesión y sin ella—, así que es la que sirve siempre.
-  // Aun así se conserva la corta como reintento, por si algún día cambia.
-  alterna: true,
+  url: "https://script.google.com/macros/s/AKfycbwEiS2lZhQRh_66GftdxK2Up_J5YnWf54mx3USw_BGfii0eTlKh5MhO-n2ZtUCVVYY/exec",
+  // La cuenta es de Gmail y la dirección tiene una sola forma. Solo si el receptor
+  // vuelve a una cuenta institucional conviene reintentar con la de dominio (true).
+  alterna: false,
   // Dos asignaturas escriben en la misma hoja del simulacro. El resumen se pide
   // por curso para que este tablero solo agregue las observaciones de Práctica II (UDES)
   // y no las del otro. Debe coincidir con ENVIO.curso de observador.html.

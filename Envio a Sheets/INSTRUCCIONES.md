@@ -6,7 +6,7 @@ Desde 2026-08-07 los mismos recursos se usan en **dos asignaturas**:
 
 | Asignatura | Institución | `ENVIO.curso` | Grupos |
 |---|---|---|---|
-| Seminario Profesional I - Clínico | FUAA | `SPI-2026-2` | `901`, `902`, `903` |
+| Seminario Profesional I - Clínico | FUAA | `SPI-2027-1` | `901`, `902`, `903` |
 | Práctica II - Clínica | UDES | `PII-2026-B` | `Práctica II` (uno solo) |
 
 Los archivos de la UDES viven en la subcarpeta **`practica-ii/`** del repositorio, con
@@ -21,21 +21,19 @@ distintas. Cada receptor conoce los dos cursos en la constante `CURSOS`, arriba 
 
 ```js
 var CURSOS = {
-  'SPI-2026-2': ['901', '902', '903'],
+  'SPI-2027-1': ['901', '902', '903'],
   'PII-2026-B': ['Práctica II']
 };
 ```
 
 Un envío cuyo `curso` no esté en esa lista se rechaza con un mensaje, no se escribe.
 
-> **La cuenta dueña de las dos hojas es la de Areandina.** Es una decisión tomada a
-> conciencia, no un descuido: los datos de la UDES quedan en un Drive institucional de
-> otra universidad. Si algún día hay que migrar, es "Hacer una copia" de la hoja desde la
-> cuenta destino —arrastra el script—, republicar y pegar la URL nueva en los HTML. Son
-> unos veinte minutos, pero **la URL cambia**, así que los archivos ya descargados por
-> los estudiantes seguirían apuntando a la vieja: conviene hacerlo entre semestres.
-> Mientras tanto, descargar un `.xlsx` de cada hoja al cierre de cada corte alcanza como
-> respaldo.
+> **La cuenta dueña de las hojas es la personal de Juan** desde el 2026-12-27: casos,
+> tamizaje, primeros auxilios y valoraciones ACT. En junio, julio, diciembre y enero no
+> hay acceso a la de Areandina. Las entregas de 2026-2 siguen en las hojas de Areandina,
+> igual que los receptores de Conductismo. Los archivos descargados antes de esa fecha
+> también siguen enviando allá: conviene abrir siempre la versión en línea. Descargar un
+> `.xlsx` de cada hoja al cierre de cada corte alcanza como respaldo.
 
 ## Hay varios receptores, y son independientes
 
@@ -99,9 +97,9 @@ archivos. Se hace una vez.
 
 ## Paso 1 — Crear la hoja de cálculo
 
-1. Entrá a [sheets.new](https://sheets.new) con tu cuenta institucional.
-2. Ponele un nombre. Para los casos, **Seminario Profesional I — Entregas 2026-2**;
-   para el simulacro, **Seminario Profesional I — Simulacro PAP**.
+1. Entrá a [sheets.new](https://sheets.new) con la cuenta personal de Juan.
+2. Ponele un nombre. Para los casos, **Seminario Profesional I — Casos 2027-1**;
+   para el simulacro, **Seminario Profesional I — Primeros auxilios psicológicos 2027-1**.
 
 No hace falta crear pestañas ni encabezados. Las columnas se crean solas a partir de lo
 que trae cada envío, y las pestañas también:
@@ -130,27 +128,16 @@ que trae cada envío, y las pestañas también:
    (nombre del proyecto)**. Es tu propio script, no un tercero.
 5. Copiá la **URL de la aplicación web**. Termina en `/exec`.
 
-> **Convertí esa dirección a la forma de dominio antes de pegarla.** Apps Script te
-> entrega la forma corta:
+> **Con la cuenta personal (Gmail) la dirección se pega tal como la entrega Google:**
 >
 > ```
 > https://script.google.com/macros/s/AKfy…/exec
 > ```
 >
-> Como la cuenta dueña es de Workspace (`areandina.edu.co`), esa forma corta **solo
-> resuelve si el navegador no tiene sesión de Google abierta**. Con sesión iniciada
-> Google la enruta por Drive y responde *"No se puede abrir el archivo en estos
-> momentos"* — que parece un problema de permisos y no lo es. Reemplazá `/macros/s/`
-> por `/a/macros/areandina.edu.co/s/`:
->
-> ```
-> https://script.google.com/a/macros/areandina.edu.co/s/AKfy…/exec
-> ```
->
-> Esta forma funciona en las dos condiciones, con sesión y sin ella. Está comprobada
-> contra los dos receptores. **Es la que va en los HTML**: importa sobre todo para los
-> estudiantes, que casi siempre entregan desde un celular con sesión de Google puesta,
-> y el fallo les aparecería recién al momento de enviar.
+> Solo si el receptor está en una cuenta institucional hay que pasarla a la forma de
+> dominio (`/a/macros/areandina.edu.co/s/AKfy…/exec`): ahí la forma corta falla cuando el
+> navegador tiene sesión de Google. En ese caso, poner también `alterna: true` en el
+> tablero.
 
 > **"Quién tiene acceso: Cualquier usuario" es indispensable.** Si lo dejás restringido
 > a la organización, los estudiantes que trabajen con una cuenta personal en el celular
@@ -171,7 +158,7 @@ Para los **casos** son los tres `*-Caso-*.html`:
 ```js
 const ENVIO = {
   url: "https://script.google.com/macros/s/AKfy.../exec",
-  curso: "SPI-2026-2",
+  curso: "SPI-2027-1",
   caso: "susana",
   casoLabel: "Susana"
 };
@@ -235,7 +222,7 @@ institucional para otras entregas, no cambia nada respecto de lo que ya hacen. S
 conviene revisarlo antes de repartir los archivos.
 
 **La URL queda visible dentro del HTML.** Cualquiera que abra el archivo puede ver a
-dónde se envía y, en teoría, mandar filas. El código de curso (`SPI-2026-2`) descarta
+dónde se envía y, en teoría, mandar filas. El código de curso (`SPI-2027-1`) descarta
 lo que no lo traiga, lo que evita el accidente pero no a alguien decidido. Para una
 actividad de clase alcanza; no uses esta hoja para nada confidencial.
 
@@ -251,7 +238,7 @@ entrega el archivo. Por eso conservamos las dos vías.
 | Síntoma | Causa | Solución |
 |---|---|---|
 | Se abre una pestaña pidiendo iniciar sesión | La implementación no quedó en "Cualquier usuario" | Rehacer el paso 3 |
-| "No se puede abrir el archivo en estos momentos" (pantalla de Drive), pero en incógnito sí abre | La dirección quedó en la forma corta `/macros/s/`, que con sesión de Google no resuelve | Pasarla a la forma de dominio `/a/macros/areandina.edu.co/s/` (ver el recuadro del paso 3) |
+| "No se puede abrir el archivo en estos momentos" (pantalla de Drive), pero en incógnito sí abre | El receptor está en una cuenta institucional y la dirección quedó en la forma corta `/macros/s/` | Pasarla a la forma de dominio `/a/macros/areandina.edu.co/s/` (ver el recuadro del paso 3) |
 | "Este envío no corresponde al curso configurado" | `curso` en el HTML ≠ `CODIGO_CURSO` en el script | Igualar los dos textos |
 | "Falta seleccionar el grupo del curso" | El desplegable 901/902/903 quedó vacío | El grupo lo completa y reenvía |
 | Se abre un grupo nuevo (p. ej. 904) | Está en dos lados | Agregarlo al desplegable del HTML **y** a `CURSOS` en el script, bajo su código de curso |

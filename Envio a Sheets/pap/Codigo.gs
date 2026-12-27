@@ -1,3 +1,4 @@
+/** @OnlyCurrentDoc */  // El permiso de Google queda limitado a la hoja de este proyecto.
 /**
  * Receptor del simulacro de PAP
  * =============================
@@ -51,7 +52,7 @@ var ID_HOJA = '';
 // No es seguridad real (la URL viaja dentro del HTML y es visible); solo evita
 // que un envío accidental o de otro curso ensucie la hoja.
 var CURSOS = {
-  'SPI-2026-2': ['901', '902', '903'],   // Seminario Profesional I - Clínico (FUAA)
+  'SPI-2027-1': ['901', '902', '903'],   // Seminario Profesional I - Clínico (FUAA)
   'PII-2026-B': ['Práctica II']          // Práctica II - Clínica (UDES)
 };
 
@@ -175,7 +176,7 @@ function doGet(e) {
     // Sin 'curso' se asume el Seminario: es lo que pedían los tableros
     // publicados antes de que la UDES entrara a esta misma hoja, y una copia
     // cacheada no debe empezar a mostrar datos del otro curso.
-    return resumen(e.parameter.curso || 'SPI-2026-2',
+    return resumen(e.parameter.curso || 'SPI-2027-1',
                    e.parameter.grupo || '',
                    e.parameter.callback || '');
   }
