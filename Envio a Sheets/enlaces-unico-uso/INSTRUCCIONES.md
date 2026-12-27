@@ -9,9 +9,12 @@ Con esto, en el índice de `calificar.html` aparece junto a cada prueba:
 La prueba viaja cifrada: la hoja de Google solo guarda texto ilegible, y la llave va en
 el propio enlace. Cuando el estudiante la abre, la hoja borra ese texto y anota la fecha.
 
+Desde el 27 de diciembre de 2026 vive en la cuenta personal: hoja «Enlaces y códigos -
+planes de intervención», proyecto «Enlaces y códigos - planes».
+
 ## Instalación (una sola vez, unos 10 minutos)
 
-1. En Google Drive, con la cuenta institucional, cree una **hoja de cálculo nueva**
+1. En Google Drive, con la cuenta personal, cree una **hoja de cálculo nueva**
    (por ejemplo «Enlaces de un solo uso - calificación»).
 2. En la hoja: **Extensiones → Apps Script**. Borre lo que aparece y pegue todo el
    contenido de `Codigo.gs` de esta carpeta. Guarde.

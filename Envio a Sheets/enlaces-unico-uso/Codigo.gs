@@ -13,7 +13,7 @@
  *   2. Configuración del proyecto → Propiedades de la secuencia de comandos →
  *      agregar SECRETO con una clave larga que solo conozca el docente.
  *   3. Implementar → Nueva implementación → Aplicación web → Ejecutar como: yo;
- *      Quién tiene acceso: cualquier persona → copiar la URL (forma de dominio).
+ *      Quién tiene acceso: cualquier persona → copiar la URL.
  *
  * Enlaces con cupo (QR de los planes exportados): se crean con tipo=cupo, la clave
  * de la prueba (a), el número de usos (cupo) y los días de vigencia (dias). No llevan
