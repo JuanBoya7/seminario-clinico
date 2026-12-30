@@ -103,7 +103,8 @@ botones de compartir activados) crea **un solo enlace, con su QR, para todo el g
    Si se cierra la página, retoma con el mismo enlace en el mismo equipo sin gastar otro cupo.
 3. El panel muestra quién terminó, quién va en curso y los cupos sin usar; reúne los resultados por
    persona, avisa las respuestas de riesgo y grafica el grupo con lo que haya llegado (15 de 20, 20
-   de 20). Los gráficos se bajan en PNG o JPG, y los puntajes y respuestas en CSV.
+   de 20). Los gráficos pueden ser barras, columnas, torta, anillo o
+   puntos, en cinco colores, todos iguales o cada uno distinto; se bajan en PNG o JPG, y los puntajes y respuestas en CSV.
 4. **Cerrar entradas** impide que entren más personas; quien ya entró tiene 12 horas para terminar.
 
 A diferencia de los demás enlaces, aquí **las respuestas sí se guardan**, legibles, en tres pestañas

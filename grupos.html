@@ -90,8 +90,11 @@ td button.nombre{font:inherit; font-weight:600; background:none; border:0; paddi
 .graficos{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr)); gap:18px; align-items:start;}
 figure{margin:0; border:1px solid var(--border); border-radius:12px; overflow:hidden;}
 figure svg{display:block; width:100%; height:auto;}
-figcaption{display:flex; justify-content:flex-end; gap:6px; padding:0 14px 12px;}
-.g-barra rect.m{transition:opacity .12s;} .g-barra:hover rect.m{opacity:.75;}
+figcaption{display:flex; gap:6px; align-items:center; padding:0 14px 12px;}
+select{font-size:14px; padding:7px 9px; border:1px solid #9fb0b3; border-radius:8px; background:var(--bg); max-width:100%;}
+figcaption select{font-size:12.5px; padding:4px 6px; margin-right:auto; min-width:0;}
+.estilo{gap:10px 20px; margin-top:14px;} .estilo label{font-weight:600; font-size:14px;} .estilo select{margin-left:6px; font-weight:400;}
+.g-barra .m{transition:opacity .12s;} .g-barra:hover .m{opacity:.75;}
 details>summary{cursor:pointer; font-weight:600; margin:14px 0;}
 @media (max-width:700px){
   .cifras{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -266,7 +269,7 @@ function verNueva(){
 let G = null, ABIERTOS = new Set(), PARCIALES = false, FIRMA = "";
 async function verGrupo(token){
   pantalla(VOLVER + '<p>Cargando…</p>');
-  ABIERTOS = new Set(); FIRMA = ""; PARCIALES = false;
+  ABIERTOS = new Set(); FIRMA = ""; PARCIALES = false; SUELTOS = {};
   try { G = leerPanel(await pedir({ accion: "g-panel", token })); } catch (e) { return fallo(e, ruta); }
   if (location.hash.slice(1) !== token) return;
   pantalla(VOLVER + '<h1>' + esc(G.g.nombre) + '</h1><p class="suave" id="g-sub"></p><div class="enlace"><button type="button" class="qr" id="g-qr" title="Ampliar para proyectar" aria-label="Ampliar el código QR"></button>' +
@@ -390,25 +393,102 @@ function reparto(a, i, xs){
   }
   return { filas, est: vs.length && !siNo ? describir(vs) : null, n: es.length };
 }
+/* Diseños del gráfico. Todos muestran lo mismo: personas y porcentaje en cada nivel. Los niveles
+   van en orden, así que la torta y el anillo usan un solo color de claro a oscuro. */
+const COLORES = { verde: { t: "Verde azulado", tono: "#1f6f78" }, azul: { t: "Azul", tono: "#2a62a8" }, terracota: { t: "Terracota", tono: "#b1532c" }, morado: { t: "Morado", tono: "#6b4a9c" }, gris: { t: "Gris (para imprimir)", tono: "#4d585c" } };
+const mezcla = (c, d, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(c.substr(i, 2), 16) * (1 - t) + parseInt(d.substr(i, 2), 16) * t).toString(16).padStart(2, "0")).join("");
+// k de 0 (claro) a 1 (oscuro), con el color base en el medio.
+const escalon = (c, k) => k < .6 ? mezcla(c, "#ffffff", .62 * (1 - k / .6)) : mezcla(c, "#000000", .5 * (k - .6) / .4);
+const pctDe = (f, R) => R.n ? Math.round(f.n / R.n * 100) : 0;
+const rotulo = f => f.t + (f.r ? " (" + f.r + ")" : "");
+const conTitulo = (f, R, x) => '<g class="g-barra"><title>' + esc(rotulo(f) + ": " + f.n + " de " + R.n + ", " + pctDe(f, R) + " %") + '</title>' + x + '</g>';
+const cuenta = (f, R) => f.n + " (" + pctDe(f, R) + " %)";
+const NEGRITA = 'font-weight="600" fill="#16232b"';
+function dibujarBarras(R, { y, M, dentro, color }){
+  const tope = Math.max(1, ...R.filas.map(f => f.n)); let h = "";
+  R.filas.forEach(f => {
+    let x = ""; const w = f.n ? Math.max(5, f.n / tope * (dentro - 104)) : 0;
+    partir(rotulo(f), dentro, 14.5).forEach(l => { x += texto(M, y, l, 14.5, 'fill="#16232b"'); y += 18; });
+    y -= 9;
+    x += '<rect x="' + M + '" y="' + y + '" width="' + dentro + '" height="18" fill="#fff" fill-opacity="0"/>' +
+      (w ? '<path class="m" d="M' + M + ' ' + y + 'h' + (w - 4) + 'a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h' + -(w - 4) + 'z" fill="' + color + '"/>' : '') +
+      '<rect x="' + (M - 1) + '" y="' + (y - 3) + '" width="1" height="24" fill="#9fb0b3"/>' + texto(M + w + 9, y + 14, cuenta(f, R), 14, NEGRITA);
+    h += conTitulo(f, R, x); y += 44;
+  });
+  return { h, y };
+}
+function dibujarColumnas(R, { y, M, dentro, color }){
+  const n = R.filas.length, tope = Math.max(1, ...R.filas.map(f => f.n)), paso = dentro / n, an = Math.min(64, paso * .62), alto = 190, base = y + 32 + alto;
+  // Los nombres largos no caben bajo una columna angosta: van con una letra y se explican abajo.
+  const ls = R.filas.map(f => [...partir(f.t, paso - 8, 12.5), ...(f.r ? partir(f.r, paso - 8, 12.5) : [])]);
+  medidor.font = "400 12.5px 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+  const caben = ls.every(l => l.length <= 5 && l.every(x => medidor.measureText(x).width <= paso - 4));
+  const centro = 'text-anchor="middle" '; let h = "";
+  R.filas.forEach((f, k) => {
+    const cx = M + paso * (k + .5), a = f.n ? Math.max(5, f.n / tope * alto) : 0, x0 = cx - an / 2;
+    h += conTitulo(f, R, '<rect x="' + (cx - paso / 2) + '" y="' + (base - alto) + '" width="' + paso + '" height="' + alto + '" fill="#fff" fill-opacity="0"/>' +
+      (a ? '<path class="m" d="M' + x0 + ' ' + base + 'v' + -(a - 4) + 'a4 4 0 0 1 4 -4h' + (an - 8) + 'a4 4 0 0 1 4 4v' + (a - 4) + 'z" fill="' + color + '"/>' : '') +
+      texto(cx, base - a - 22, f.n, 14.5, centro + NEGRITA) + texto(cx, base - a - 7, pctDe(f, R) + " %", 12.5, centro + 'fill="#4b5c63"') +
+      (caben ? ls[k].map((l, q) => texto(cx, base + 18 + q * 15, l, 12.5, centro + 'fill="#16232b"')).join("") : texto(cx, base + 19, String.fromCharCode(65 + k), 14, centro + NEGRITA)));
+  });
+  h += '<rect x="' + M + '" y="' + base + '" width="' + dentro + '" height="1" fill="#9fb0b3"/>';
+  y = base + (caben ? 18 + Math.max(...ls.map(l => l.length)) * 15 + 8 : 46);
+  if (!caben) R.filas.forEach((f, k) => { h += texto(M, y, String.fromCharCode(65 + k), 14, NEGRITA); partir(rotulo(f), dentro - 24, 14).forEach(l => { h += texto(M + 24, y, l, 14, 'fill="#16232b"'); y += 18; }); y += 4; });
+  return { h, y: y + 6 };
+}
+function dibujarTorta(R, { y, M, dentro, color }, hueco = 0){
+  const n = R.filas.length, r = 104, cx = M + r, lx = M + 2 * r + 34, lw = dentro - 2 * r - 34;
+  const tono = k => escalon(color, n === 1 ? .6 : k / (n - 1));
+  let ley = "", ly = y + 12;
+  R.filas.forEach((f, k) => {
+    ley += '<rect x="' + lx + '" y="' + (ly - 12) + '" width="14" height="14" rx="3" fill="' + tono(k) + '"/>';
+    partir(rotulo(f), lw - 24, 14).forEach(l => { ley += texto(lx + 24, ly, l, 14, 'fill="#16232b"'); ly += 17; });
+    ley += texto(lx + 24, ly + 1, cuenta(f, R), 14, NEGRITA); ly += 27;
+  });
+  const alto = Math.max(2 * r, ly - y - 16), cy = y + alto / 2; let h = "", ang = -Math.PI / 2;
+  const total = R.filas.reduce((s, f) => s + f.n, 0), pt = (a, q) => (cx + q * Math.cos(a)).toFixed(2) + " " + (cy + q * Math.sin(a)).toFixed(2);
+  R.filas.forEach((f, k) => {
+    if (!f.n) return;
+    const g = f.n / total * 2 * Math.PI, a2 = ang + g, med = ang + g / 2, largo = g > Math.PI ? 1 : 0, c = tono(k);
+    let x = f.n === total ? '<circle class="m" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + c + '"/>'
+      : '<path class="m" d="M' + cx + ' ' + cy + 'L' + pt(ang, r) + 'A' + r + ' ' + r + ' 0 ' + largo + ' 1 ' + pt(a2, r) + 'Z" fill="' + c + '" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>';
+    if (f.n / total >= .07){
+      const lum = [1, 3, 5].reduce((s, i, q) => s + [.299, .587, .114][q] * parseInt(c.substr(i, 2), 16), 0), d = f.n === total ? (hueco ? r * .78 : 0) : r * (hueco ? .79 : .68);
+      x += texto((cx + d * Math.cos(med)).toFixed(1), (cy + d * Math.sin(med) + 5).toFixed(1), pctDe(f, R) + " %", hueco ? 12.5 : 14, 'text-anchor="middle" font-weight="600" fill="' + (lum > 135 ? "#16232b" : "#ffffff") + '"');
+    }
+    h += conTitulo(f, R, x); ang = a2;
+  });
+  if (hueco) h += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r * hueco + '" fill="#fff"/>' + texto(cx, cy + 6, R.n, 32, 'text-anchor="middle" ' + NEGRITA) + texto(cx, cy + 25, R.n === 1 ? "persona" : "personas", 13, 'text-anchor="middle" fill="#4b5c63"');
+  return { h: h + ley, y: y + alto + 30 };
+}
+// Un punto por persona: útil en grupos pequeños, donde un porcentaje engaña.
+function dibujarPuntos(R, { y, M, dentro, color }){
+  const tope = Math.max(1, ...R.filas.map(f => f.n)), d = tope > 80 ? 9 : tope > 40 ? 12 : 17, paso = d + 4, por = Math.floor((dentro - 104) / paso); let h = "";
+  R.filas.forEach(f => {
+    let x = "";
+    partir(rotulo(f), dentro, 14.5).forEach(l => { x += texto(M, y, l, 14.5, 'fill="#16232b"'); y += 18; });
+    y -= 8;
+    for (let k = 0; k < f.n; k++) x += '<circle class="m" cx="' + (M + d / 2 + (k % por) * paso) + '" cy="' + (y + d / 2 + Math.floor(k / por) * paso) + '" r="' + d / 2 + '" fill="' + color + '"/>';
+    x += texto(M + Math.min(f.n, por) * paso + (f.n ? 6 : 0), y + d / 2 + 5, cuenta(f, R), 14, NEGRITA);
+    h += conTitulo(f, R, x); y += Math.max(1, Math.ceil(f.n / por)) * paso + 23;
+  });
+  return { h, y };
+}
+const DISENOS = { barras: { t: "Barras", dibujar: dibujarBarras }, columnas: { t: "Columnas", dibujar: dibujarColumnas }, torta: { t: "Torta", dibujar: (R, o) => dibujarTorta(R, o) },
+  anillo: { t: "Anillo", dibujar: (R, o) => dibujarTorta(R, o, .58) }, puntos: { t: "Puntos (uno por persona)", dibujar: dibujarPuntos } };
+// Diseño y color para todos (se recuerdan en este navegador) y los cambios de un gráfico suelto.
+const ESTILO = { tipo: "barras", color: "verde" }; let SUELTOS = {};
+try { const e = JSON.parse(localStorage.getItem("grupos-estilo")) || {}; if (Object.hasOwn(DISENOS, e.tipo)) ESTILO.tipo = e.tipo; if (Object.hasOwn(COLORES, e.color)) ESTILO.color = e.color; } catch (e) {}
+const opciones = (o, v) => Object.entries(o).map(([k, x]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + x.t + '</option>').join("");
 function grafico(a, i, nombre, xs){
-  const W = 640, M = 28, R = reparto(a, i, xs), dentro = W - 2 * M, barra = dentro - 104;
+  const W = 640, M = 28, R = reparto(a, i, xs), dentro = W - 2 * M, tipo = SUELTOS[a + ":" + i] || ESTILO.tipo;
   let y = 40, h = "";
   partir(sigla(a) + " · " + nombre, dentro, 20, 600).forEach(l => { h += texto(M, y, l, 20, 'font-weight="600" fill="#16232b"'); y += 25; });
   const e = R.est, sub = R.n + (R.n === 1 ? " persona" : " personas") + " de " + G.g.cupo + " cupos" + (e ? " · Media " + num(e.m) + (e.de === null ? "" : " (DE " + num(e.de) + ")") + " · Mediana " + num(e.med) + " · Mín. " + num(e.min, 2) + ", máx. " + num(e.max, 2) : "");
   partir(sub, dentro, 14).forEach(l => { h += texto(M, y, l, 14, 'fill="#4b5c63"'); y += 19; });
   y += 14;
-  const tope = Math.max(1, ...R.filas.map(f => f.n));
-  R.filas.forEach(f => {
-    const pct = R.n ? Math.round(f.n / R.n * 100) : 0, w = Math.max(5, f.n / tope * barra), ls = partir(f.t + (f.r ? " (" + f.r + ")" : ""), dentro, 14.5);
-    h += '<g class="g-barra"><title>' + esc(f.t + (f.r ? " (" + f.r + ")" : "") + ": " + f.n + " de " + R.n + ", " + pct + " %") + '</title>';
-    ls.forEach(l => { h += texto(M, y, l, 14.5, 'fill="#16232b"'); y += 18; });
-    y -= 9;
-    h += '<rect x="' + M + '" y="' + y + '" width="' + dentro + '" height="18" fill="#fff" fill-opacity="0"/>' +
-      (f.n ? '<path d="M' + M + ' ' + y + 'h' + (w - 4) + 'a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h' + -(w - 4) + 'z" fill="#1f6f78"/>' : '') +
-      '<rect x="' + (M - 1) + '" y="' + (y - 3) + '" width="1" height="24" fill="#9fb0b3"/>' +
-      texto(M + (f.n ? w : 0) + 9, y + 14, f.n + " (" + pct + " %)", 14, 'font-weight="600" fill="#16232b"') + '</g>';
-    y += 44;
-  });
+  const d = DISENOS[tipo].dibujar(R, { y, M, dentro, color: COLORES[ESTILO.color].tono });
+  h += d.h; y = d.y;
   const pie = G.g.nombre + " · " + new Date().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) + (PARCIALES ? " · Incluye pruebas incompletas" : "");
   y += 4;
   partir(pie, dentro, 12).forEach(l => { h += texto(M, y, l, 12, 'fill="#66757b"'); y += 16; });
@@ -425,11 +505,12 @@ function pintarGraficos(){
   const hay = g.pruebas.filter(a => incluidos(a).length);
   if (!hay.length) h += '<p class="suave">Los gráficos aparecen cuando llega la primera prueba completa.</p>';
   else {
-    if (hay.length > 1) h += '<div class="fila" style="margin-top:12px">' + bajar("*", "Todos los gráficos") + '</div>';
+    h += '<div class="fila estilo"><label>Diseño <select id="g-tipo">' + opciones(DISENOS, ESTILO.tipo) + '</select></label><label>Color <select id="g-color">' + opciones(COLORES, ESTILO.color) + '</select></label>' +
+      (hay.length > 1 ? '<span class="fila">' + bajar("*", "Descargar todos") + '</span>' : '') + '</div>';
     hay.forEach(a => {
       const xs = incluidos(a), nombres = xs[0].e.map(e => e.n);
       GRAFICOS[a] = nombres.map((n, i) => grafico(a, i, n, xs));
-      const figs = GRAFICOS[a].map((q, i) => '<figure>' + svgDe(q, 'role="img" aria-label="' + esc(sigla(a) + ", " + q.alt) + '"') + '<figcaption>' + bajar(a + ":" + i, "") + '</figcaption></figure>');
+      const figs = GRAFICOS[a].map((q, i) => '<figure>' + svgDe(q, 'role="img" aria-label="' + esc(sigla(a) + ", " + q.alt) + '"') + '<figcaption><select data-suelto="' + a + ":" + i + '" aria-label="Diseño de este gráfico">' + opciones(DISENOS, SUELTOS[a + ":" + i] || ESTILO.tipo) + '</select>' + bajar(a + ":" + i, "") + '</figcaption></figure>');
       h += '<div class="pr-cab"><h3>' + esc(sigla(a)) + ' <span class="nota">' + xs.length + ' de ' + g.cupo + '</span></h3><div class="fila">' + (figs.length > 1 ? bajar(a, "Los " + figs.length + " gráficos") : '') + '</div></div>' +
         '<div class="graficos">' + figs.slice(0, 6).join("") + '</div>' + (figs.length > 6 ? '<details><summary>Ver ' + (figs.length - 6) + ' escalas más</summary><div class="graficos">' + figs.slice(6).join("") + '</div></details>' : '');
     });
@@ -437,6 +518,15 @@ function pintarGraficos(){
   const abiertos = [...document.querySelectorAll("#g-graf details")].map(d => d.open);
   $("#g-graf").innerHTML = h;
   document.querySelectorAll("#g-graf details").forEach((d, k) => d.open = !!abiertos[k]);
+  if ($("#g-tipo")){
+    const cambiar = (k, id) => { $(id).onchange = ev => {
+      ESTILO[k] = ev.target.value; if (k === "tipo") SUELTOS = {};
+      try { localStorage.setItem("grupos-estilo", JSON.stringify(ESTILO)); } catch (e) {}
+      pintarGraficos(); $(id).focus();
+    }; };
+    cambiar("tipo", "#g-tipo"); cambiar("color", "#g-color");
+    document.querySelectorAll("[data-suelto]").forEach(x => x.onchange = () => { const k = x.dataset.suelto; SUELTOS[k] = x.value; pintarGraficos(); document.querySelector('[data-suelto="' + k + '"]').focus(); });
+  }
   if ($("#g-parc")) $("#g-parc").onchange = ev => { PARCIALES = ev.target.checked; pintar(); };
 }
 const bajar = (k, t) => (t ? '<span class="nota">' + t + ':</span>' : '') + ['png', 'jpg'].map(f => '<button class="bt mini" data-bajar="' + k + '" data-f="' + f + '" aria-label="Descargar ' + (t || "este gráfico") + ' en ' + f.toUpperCase() + '">' + f.toUpperCase() + '</button>').join("");
