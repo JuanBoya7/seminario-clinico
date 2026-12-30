@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aplicación por grupos</title>
+<style>
+/* Panel del docente para aplicar pruebas a un grupo: crea el enlace con sus cupos, muestra
+   quién entró y quién terminó, reúne los resultados y los grafica. Las personas responden en
+   calificar.html?g=…; el servidor es el Apps Script de «Envio a Sheets/enlaces-unico-uso». */
+:root{
+  --bg:#ffffff; --surface:#f6f8f8; --border:#dde5e5;
+  --ink:#16232b; --ink-soft:#4b5c63; --ink-faint:#66757b;
+  --accent:#1f6f78; --accent-dark:#134349; --accent-soft:#e2eff0;
+  --alerta:#a83f2b; --alerta-soft:#fbeae6;
+  --font-display:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;}
+[hidden]{display:none !important;}
+body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.5;}
+h1,h2,h3{font-family:var(--font-display); font-weight:600; margin:0; line-height:1.25;}
+h1{font-size:clamp(24px,3vw,34px);}
+h2{font-size:22px; margin:36px 0 10px;}
+h3{font-size:18px;}
+p{margin:8px 0;}
+a{color:var(--accent-dark);}
+main{max-width:1180px; margin:0 auto; padding:28px 20px 70px;}
+.suave{color:var(--ink-soft); max-width:72ch;}
+.nota{font-size:13px; color:var(--ink-faint);}
+.error{color:var(--alerta);}
+.bt{font:inherit; font-size:14px; font-weight:600; color:var(--accent-dark); background:var(--bg); border:1px solid var(--accent);
+  border-radius:8px; padding:8px 14px; cursor:pointer; text-decoration:none; display:inline-block;}
+.bt:hover{background:var(--accent-soft);}
+.bt:disabled{opacity:.5; cursor:default;}
+.bt.fuerte{background:var(--accent); color:#fff;}
+.bt.fuerte:hover{background:var(--accent-dark);}
+.bt.mini{font-size:12.5px; padding:5px 10px;}
+.bt.peligro{color:var(--alerta); border-color:var(--alerta);}
+.fila{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+input,select{font:inherit; color:var(--ink);}
+input[type=text],input[type=password],input[type=number],input[type=search]{font-size:16px; padding:8px 11px; border:1px solid #9fb0b3; border-radius:8px; background:var(--bg);}
+input[type=checkbox]{width:18px; height:18px; accent-color:var(--accent); flex:none; margin:0;}
+:focus-visible{outline:3px solid var(--accent); outline-offset:2px;}
+/* Lista de aplicaciones */
+.lista{list-style:none; margin:16px 0 0; padding:0; border-top:1px solid var(--border);}
+.lista a{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 16px; padding:14px 6px; border-bottom:1px solid var(--border); text-decoration:none; color:var(--ink);}
+.lista a:hover{background:var(--surface);}
+.lista b{font-size:16.5px;}
+.lista span{font-size:13.5px; color:var(--ink-soft);}
+.lista .der{text-align:right;}
+/* Nueva aplicación */
+.campo{display:block; margin-top:16px; font-weight:600;}
+.campo input{display:block; margin-top:5px; font-weight:400; width:100%; max-width:420px;}
+.campo input[type=number]{width:110px;}
+.op{display:flex; gap:10px; align-items:flex-start; margin-top:16px;}
+.pruebas{margin-top:8px; max-height:340px; overflow:auto; border:1px solid var(--border); border-radius:10px;}
+.pruebas label{display:flex; gap:10px; padding:9px 12px; border-bottom:1px solid var(--border); font-size:14.5px; cursor:pointer;}
+.pruebas label:hover{background:var(--surface);}
+.pruebas label.no{color:var(--ink-faint); cursor:default;}
+.pruebas small{display:block; color:var(--ink-faint);}
+/* Grupo abierto */
+.enlace{display:grid; grid-template-columns:132px minmax(0,1fr); gap:18px; align-items:center; margin-top:18px; padding:16px; background:var(--surface); border-radius:12px;}
+.enlace input{width:100%; font-size:14px;}
+.qr{padding:0; border:0; background:#fff; cursor:zoom-in; line-height:0; border-radius:6px;}
+.qr svg{width:132px; height:132px;}
+dialog{border:0; border-radius:14px; padding:24px; text-align:center; max-width:96vw;}
+dialog::backdrop{background:rgba(10,25,28,.75);}
+dialog svg{width:min(72vh,84vw); height:min(72vh,84vw);}
+.cifras{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-top:22px;}
+.cifras div{border-top:3px solid var(--accent); padding-top:8px; font-size:13.5px; color:var(--ink-soft);}
+.cifras b{display:block; font-family:var(--font-display); font-size:32px; line-height:1.15; color:var(--ink);}
+.uso{display:flex; gap:2px; height:12px; margin-top:16px; border-radius:6px; overflow:hidden; background:var(--border);}
+.uso i{display:block;}
+.riesgo{margin-top:20px; padding:14px 18px; border-radius:10px; background:var(--alerta-soft); color:#4a1d13;}
+.riesgo ul{margin:6px 0; padding-left:20px;}
+.marco{overflow-x:auto;}
+table{width:100%; border-collapse:collapse; font-size:14px;}
+th{text-align:left; font-size:12.5px; color:var(--ink-soft); padding:8px 10px; border-bottom:2px solid var(--border); vertical-align:bottom;}
+td{padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top;}
+td.num,th.num{text-align:right; font-variant-numeric:tabular-nums;}
+tr.abre{cursor:pointer;} tr.abre:hover td{background:var(--surface);}
+td button.nombre{font:inherit; font-weight:600; background:none; border:0; padding:0; color:var(--accent-dark); text-decoration:underline; cursor:pointer; text-align:left;}
+.detalle td{background:var(--surface);}
+.detalle h4{margin:12px 0 4px; font-size:14px;}
+.detalle h4:first-child{margin-top:0;}
+.detalle ul{margin:0; padding-left:18px;}
+.pr-cab{display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; align-items:center; margin:28px 0 12px; padding-top:16px; border-top:1px solid var(--border);}
+.graficos{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr)); gap:18px; align-items:start;}
+figure{margin:0; border:1px solid var(--border); border-radius:12px; overflow:hidden;}
+figure svg{display:block; width:100%; height:auto;}
+figcaption{display:flex; justify-content:flex-end; gap:6px; padding:0 14px 12px;}
+.g-barra rect.m{transition:opacity .12s;} .g-barra:hover rect.m{opacity:.75;}
+details>summary{cursor:pointer; font-weight:600; margin:14px 0;}
+@media (max-width:700px){
+  .cifras{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .enlace{grid-template-columns:minmax(0,1fr);}
+  .lista a{grid-template-columns:minmax(0,1fr);} .lista .der{text-align:left;}
+}
+</style>
+</head>
+<body>
+<main id="app"><p>Cargando…</p></main>
+<dialog id="qr-grande"></dialog>
+<script src="instrumentos/calificar-datos.js"></script>
+<script src="instrumentos-local/calificar-datos.js" onerror="this.remove()"></script>
+<script>
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const sinTildes = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const num = (v, d = 1) => (Number.isInteger(v) ? String(v) : v.toFixed(d).replace(".", ",")).replace(/^-/, "−");
+const valor = v => typeof v === "number" ? num(v, 2) : String(v == null ? "—" : v);
+const fecha = f => { const d = new Date(f); return isNaN(d) ? "" : d.toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); };
+const sigla = a => (CALIFICAR[a] || {}).sigla || a;
+
+/* ---- Conexión: la misma del resto del sitio (JSONP para leer, formulario para enviar) ---- */
+const URL_GS = "https://script.google.com/macros/s/AKfycbzCEWqp8TupoFCb6VmPYnPKSLJjtmAL9WvGty0w0k6wO-Q2o1cm3H6izwCAp1AlmB7-Mw/exec";
+const SECRETO_GUARDA = "calificar-enlaces-secreto";
+const secreto = () => { try { return localStorage.getItem(SECRETO_GUARDA) || ""; } catch (e) { return ""; } };
+const b64u = u => btoa(Array.from(u, c => String.fromCharCode(c)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const deB64u = s => b64(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+const azar = n => crypto.getRandomValues(new Uint8Array(n));
+function jsonp(params){
+  return new Promise((ok, mal) => {
+    const cb = "cb" + Math.random().toString(36).slice(2), s = document.createElement("script");
+    const fin = () => { delete window[cb]; s.remove(); clearTimeout(t); };
+    const t = setTimeout(() => { fin(); mal(new Error("sin respuesta")); }, 45000);
+    window[cb] = r => { fin(); ok(r); };
+    s.onerror = () => { fin(); mal(new Error("sin conexión")); };
+    s.src = URL_GS + "?" + new URLSearchParams({ ...params, secreto: secreto(), callback: cb });
+    document.head.appendChild(s);
+  });
+}
+async function pedir(params){
+  const r = await jsonp({ token: "g-sin-token-000000", ...params });   // un Apps Script sin actualizar exige token
+  if (r.ok) return r;
+  if (r.motivo === "accion" || r.motivo === "token") throw new Error("Falta actualizar el Apps Script: pegue el Codigo.gs nuevo e implemente una versión nueva (ver INSTRUCCIONES.md).");
+  if (r.motivo === "secreto"){ const e = new Error("La clave no es correcta."); e.clave = true; throw e; }
+  throw new Error(r.motivo === "no-existe" ? "Esta aplicación ya no existe." : r.motivo === "ocupado" ? "El servidor está ocupado. Inténtelo de nuevo." : "El servidor respondió: " + r.motivo + ".");
+}
+function postOculto(campos){
+  const nombre = "env" + Math.random().toString(36).slice(2), ifr = document.createElement("iframe"), f = document.createElement("form");
+  ifr.name = nombre; ifr.hidden = true;
+  f.method = "POST"; f.action = URL_GS; f.target = nombre; f.hidden = true;
+  Object.entries(campos).forEach(([k, v]) => { const i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = v; f.appendChild(i); });
+  document.body.append(ifr, f); f.submit();
+  setTimeout(() => { f.remove(); ifr.remove(); }, 60000);
+}
+/* Las pruebas comerciales viajan cifradas. La llave va en el enlace (después de #) y, cifrada con
+   la clave del docente, en la hoja, para volver a mostrar el enlace desde cualquier equipo. */
+async function llaveSecreto(){
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(secreto()), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode("grupos"), iterations: 100000 }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function cifrar(llave, u){
+  const iv = azar(12), c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, llave, u));
+  const t = new Uint8Array(12 + c.length); t.set(iv); t.set(c, 12); return b64u(t);
+}
+const descifrar = async (llave, u) => new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, llave, u.slice(12)));
+// La versión completa de las comerciales, si ya se abrió con contraseña en este navegador.
+async function cargarCompleta(){
+  let raw = null;
+  try { raw = sessionStorage.getItem("calificar-llave") || localStorage.getItem("calificar-llave"); } catch (e) {}
+  if (!raw) return;
+  try {
+    const llave = await crypto.subtle.importKey("raw", b64(raw), "AES-GCM", false, ["decrypt"]);
+    const buf = await fetch("instrumentos/privado/calificar-datos.js.bin", { cache: "no-cache" }).then(r => r.arrayBuffer());
+    new Function("CALIFICAR", new TextDecoder().decode(await descifrar(llave, new Uint8Array(buf))))(CALIFICAR);
+  } catch (e) { /* queda la versión pública */ }
+}
+async function enlaceDe(g){
+  const base = (location.protocol === "file:" ? "https://juanboya7.github.io/seminario-clinico/" : location.origin + location.pathname.replace(/[^/]*$/, "")) + "calificar.html?g=" + g.token;
+  return g.llave ? base + "#k=" + b64u(await descifrar(await llaveSecreto(), deB64u(g.llave))) : base;
+}
+let cargaQR = null;
+const cargarQR = () => window.qrcode ? Promise.resolve() : cargaQR ||= new Promise((ok, mal) => {
+  const s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
+  s.onload = ok; s.onerror = () => { cargaQR = null; mal(new Error("sin conexión")); };
+  document.head.appendChild(s);
+});
+
+/* ---- Pantallas ---- */
+let reloj = null;
+const pantalla = html => { clearInterval(reloj); app.innerHTML = html; scrollTo(0, 0); };
+const VOLVER = '<p><a href="#">← Todas las aplicaciones</a></p>';
+function fallo(e, repetir){
+  if (e.clave){ try { localStorage.removeItem(SECRETO_GUARDA); } catch (x) {} return pedirClave(e.message); }
+  pantalla('<h1>Aplicación por grupos</h1><p class="error" role="alert">' + esc(e.message) + '</p><button class="bt" id="repetir">Intentar de nuevo</button>');
+  $("#repetir").onclick = repetir;
+}
+function pedirClave(aviso){
+  pantalla('<h1>Aplicación por grupos</h1><p class="suave">Escriba la clave de los enlaces (la misma que activa los botones para compartir). Queda guardada en este navegador.</p>' +
+    (aviso ? '<p class="error" role="alert">' + esc(aviso) + '</p>' : '') +
+    '<form id="f-clave" class="fila"><input type="password" id="clave" aria-label="Clave" autocomplete="off" required><button class="bt fuerte">Entrar</button></form>');
+  $("#f-clave").onsubmit = ev => { ev.preventDefault(); try { localStorage.setItem(SECRETO_GUARDA, $("#clave").value.trim()); } catch (e) {} ruta(); };
+}
+const ESTADO = { abierto: "Abierta", cerrado: "Cerrada", vencido: "Vencida" };
+async function verLista(){
+  pantalla('<h1>Aplicación por grupos</h1><p>Cargando…</p>');
+  let r; try { r = await pedir({ accion: "g-lista" }); } catch (e) { return fallo(e, verLista); }
+  if (location.hash.length > 1) return;
+  const gs = r.grupos.sort((a, b) => b.creado.localeCompare(a.creado));
+  pantalla('<h1>Aplicación por grupos</h1><p class="suave">Un solo enlace para todo el grupo: cada persona entra desde su equipo, toma un cupo y responde. Aquí ve quién va y los resultados del conjunto.</p>' +
+    '<p><a class="bt fuerte" href="#nueva">Nueva aplicación</a></p>' +
+    (gs.length ? '<ul class="lista">' + gs.map(g => '<li><a href="#' + g.token + '"><b>' + esc(g.nombre) + '</b><span class="der">' + g.terminaron + ' de ' + g.cupo + ' terminaron</span>' +
+      '<span>' + g.pruebas.map(a => esc(sigla(a))).join(", ") + '</span><span class="der">' + ESTADO[g.estado] + ' · creada ' + fecha(g.creado) + '</span></a></li>').join("") + '</ul>'
+      : '<p class="suave">Todavía no hay aplicaciones.</p>'));
+}
+function verNueva(){
+  const QUIEN = { persona: "la persona", padres: "padres o docentes", profesional: "el profesional" };
+  // Sin ítems no se puede responder: comerciales sin abrir y hojas de respuestas.
+  const cerrada = d => !!(d.sinitems || (d.hoja && !d.local));
+  const ps = Object.entries(CALIFICAR).sort((a, b) => cerrada(a[1]) - cerrada(b[1]) || a[1].sigla.localeCompare(b[1].sigla, "es"));
+  pantalla(VOLVER + '<h1>Nueva aplicación</h1><form id="f-nueva">' +
+    '<label class="campo">Nombre del grupo (lo verán los participantes)<input type="text" id="n-nombre" maxlength="80" required placeholder="Grupo de los martes"></label>' +
+    '<div class="fila" style="gap:0 28px"><label class="campo">Cupos<input type="number" id="n-cupo" min="1" max="300" value="20" required></label>' +
+    '<label class="campo">Días de vigencia<input type="number" id="n-dias" min="1" max="365" value="7" required></label></div>' +
+    '<label class="campo">Pruebas, en el orden en que las marque (hasta 12)<input type="search" id="n-q" placeholder="Buscar por sigla, nombre o área"></label><p id="n-sel" class="nota" aria-live="polite">Ninguna elegida.</p>' +
+    '<div class="pruebas">' + ps.map(([a, d]) => '<label data-t="' + esc(sinTildes([d.sigla, d.titulo, ...(d.areas || [])].join(" "))) + '"' + (cerrada(d) ? ' class="no"' : '') + '>' +
+      '<input type="checkbox" value="' + a + '"' + (cerrada(d) ? ' disabled' : '') + '><span><b>' + esc(d.sigla) + '</b> · ' + esc(d.titulo) +
+      '<small>' + (d.hoja && !d.local ? 'Comercial: abra antes su versión completa con la contraseña en este navegador' : d.sinitems ? 'Hoja de respuestas sin preguntas: no se puede responder en línea'
+        : 'Responde: ' + (d.quien || ["persona"]).map(q => QUIEN[q]).join(" o ")) + '</small></span></label>').join("") + '</div>' +
+    '<label class="op"><input type="checkbox" id="n-mostrar"><span>Mostrar a cada persona su resultado al terminar</span></label>' +
+    '<p style="margin-top:20px"><button class="bt fuerte" id="n-crear">Crear enlace del grupo</button></p><p class="error" id="n-error" role="alert" hidden></p></form>');
+  let elegidas = [];
+  $("#n-q").oninput = () => { const q = sinTildes($("#n-q").value).split(/\s+/); document.querySelectorAll(".pruebas label").forEach(l => l.hidden = !q.every(p => l.dataset.t.includes(p))); };
+  $(".pruebas").onchange = ev => {
+    const a = ev.target.value;
+    elegidas = ev.target.checked ? [...elegidas, a] : elegidas.filter(x => x !== a);
+    if (elegidas.length > 12){ elegidas.pop(); ev.target.checked = false; }
+    $("#n-sel").textContent = elegidas.length ? elegidas.map((x, i) => (i + 1) + ". " + sigla(x)).join("  ") : "Ninguna elegida.";
+  };
+  $("#f-nueva").onsubmit = async ev => {
+    ev.preventDefault();
+    const bt = $("#n-crear"), err = $("#n-error"); err.hidden = true;
+    const mal = t => { err.textContent = t; err.hidden = false; bt.disabled = false; bt.textContent = "Crear enlace del grupo"; };
+    if (!elegidas.length) return mal("Elija al menos una prueba.");
+    bt.disabled = true; bt.textContent = "Creando…";
+    try {
+      const token = "g" + b64u(azar(15));
+      const campos = { accion: "g-crear", secreto: secreto(), token, nombre: $("#n-nombre").value, cupo: $("#n-cupo").value, dias: $("#n-dias").value,
+        pruebas: elegidas.join(","), mostrar: $("#n-mostrar").checked ? "1" : "0" };
+      const com = elegidas.filter(a => CALIFICAR[a].local);
+      if (com.length){
+        const raw = azar(32), llave = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+        campos.datos = await cifrar(llave, new TextEncoder().encode(JSON.stringify(Object.fromEntries(com.map(a => [a, CALIFICAR[a]])))));
+        campos.llave = await cifrar(await llaveSecreto(), raw);
+      }
+      await pedir({ accion: "g-lista" });   // clave y versión del servidor, antes de crear
+      postOculto(campos);
+      for (let i = 0; i < 10; i++){
+        await new Promise(r => setTimeout(r, 1500));
+        const r = await jsonp({ accion: "g-ver", token }).catch(() => ({}));
+        if (r.ok){ location.hash = token; return; }
+      }
+      throw new Error("El servidor no confirmó la creación. Revise la lista antes de intentarlo de nuevo.");
+    } catch (e) { e.clave ? fallo(e) : mal(e.message); }
+  };
+}
+
+/* ---- Grupo abierto ---- */
+let G = null, ABIERTOS = new Set(), PARCIALES = false, FIRMA = "";
+async function verGrupo(token){
+  pantalla(VOLVER + '<p>Cargando…</p>');
+  ABIERTOS = new Set(); FIRMA = ""; PARCIALES = false;
+  try { G = leerPanel(await pedir({ accion: "g-panel", token })); } catch (e) { return fallo(e, ruta); }
+  if (location.hash.slice(1) !== token) return;
+  pantalla(VOLVER + '<h1>' + esc(G.g.nombre) + '</h1><p class="suave" id="g-sub"></p><div class="enlace"><button type="button" class="qr" id="g-qr" title="Ampliar para proyectar" aria-label="Ampliar el código QR"></button>' +
+    '<div><label class="nota" for="g-url">Enlace del grupo: el mismo para todos</label><input type="text" id="g-url" readonly><div class="fila" style="margin-top:10px">' +
+    '<button class="bt fuerte" data-op="copiar">Copiar enlace</button><button class="bt" data-op="cupo">Cambiar cupos</button><button class="bt" data-op="estado"></button></div></div></div>' +
+    '<div class="cifras" id="g-cifras"></div><div class="uso" id="g-uso" role="img"></div>' +
+    '<p class="nota"><span id="g-hora"></span> <button class="bt mini" data-op="actualizar">Actualizar</button></p><div id="g-riesgo" role="alert"></div>' +
+    '<h2>Participantes</h2><div class="marco" id="g-tabla"></div><div class="fila" id="g-csv" style="margin-top:12px"><button class="bt mini" data-op="csv">Descargar puntajes (CSV para Excel)</button><button class="bt mini" data-op="csv-items">Descargar respuestas por pregunta (CSV)</button></div>' +
+    '<h2>Resultados del grupo</h2><div id="g-graf"></div>' +
+    '<p style="margin-top:48px"><button class="bt mini peligro" data-op="borrar">Borrar esta aplicación y sus resultados</button></p>');
+  try {
+    const url = await enlaceDe(G.g);
+    $("#g-url").value = url;
+    await cargarQR();
+    const q = qrcode(0, "M"); q.addData(url); q.make();
+    const svg = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+    $("#g-qr").innerHTML = svg;
+    $("#g-qr").onclick = () => { const d = $("#qr-grande"); d.innerHTML = '<h2 style="margin:0 0 8px">' + esc(G.g.nombre) + '</h2>' + svg + '<p><button class="bt" autofocus>Cerrar</button></p>'; d.querySelector("p button").onclick = () => d.close(); d.showModal(); };
+  } catch (e) { if (!$("#g-url").value) $("#g-url").value = "La clave cambió desde que se creó: el enlace ya no se puede mostrar"; else $("#g-qr").hidden = true; }
+  pintar();
+  reloj = setInterval(() => { if (!document.hidden && G.g.estado === "abierto") actualizar().catch(() => { $("#g-hora").textContent = "Sin conexión: se muestran los últimos datos."; }); }, 20000);
+}
+function leerPanel(r){
+  const ps = r.participantes.map(p => ({ ...p, res: {} })), por = new Map(ps.map(p => [p.pid, p]));
+  r.resultados.forEach(x => {
+    const p = por.get(x.pid); if (!p) return;
+    try { const j = JSON.parse(x.res); p.res[x.a] = { faltan: x.faltan, fecha: x.fecha, r: JSON.parse(x.r), e: [].concat(j.e || []), al: [].concat(j.al || []) }; } catch (e) {}
+  });
+  return { g: r.grupo, ps: ps.sort((a, b) => a.n - b.n), hora: new Date() };
+}
+async function actualizar(){
+  const token = G.g.token, r = leerPanel(await pedir({ accion: "g-panel", token }));
+  if (location.hash.slice(1) !== token || !$("#g-tabla")) return;
+  G = r; pintar();
+}
+const hechasDe = p => G.g.pruebas.filter(a => p.res[a]).length;
+function pintar(){
+  const { g, ps } = G, total = g.pruebas.length;
+  const fin = ps.filter(p => hechasDe(p) === total).length, curso = ps.length - fin, libres = Math.max(0, g.cupo - ps.length);
+  $("#g-sub").textContent = g.pruebas.map(sigla).join(", ") + " · " + ESTADO[g.estado] + (g.estado === "cerrado" ? "" : (g.estado === "vencido" ? " el " : " hasta el ") + fecha(g.vence));
+  $('[data-op="estado"]').textContent = g.estado === "abierto" ? "Cerrar entradas" : "Volver a abrir";
+  $("#g-cifras").innerHTML = [[fin + " de " + g.cupo, "Terminaron"], [curso, "En curso"], [libres, "Cupos sin usar"], [ps.reduce((s, p) => s + hechasDe(p), 0) + " de " + g.cupo * total, "Pruebas recibidas"]]
+    .map(([v, t]) => '<div><b>' + v + '</b>' + t + '</div>').join("");
+  const base = Math.max(g.cupo, ps.length);
+  $("#g-uso").innerHTML = '<i style="width:' + fin / base * 100 + '%;background:#1f6f78"></i><i style="width:' + curso / base * 100 + '%;background:#8fbcc1"></i>';
+  $("#g-uso").setAttribute("aria-label", fin + " terminaron, " + curso + " en curso, " + libres + " sin usar");
+  $("#g-hora").textContent = "Actualizado a las " + G.hora.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" }) + (g.estado === "abierto" ? " · Se actualiza solo cada 20 segundos" : "");
+  // Lo primero que debe verse: alguna respuesta de riesgo, con nombre y prueba.
+  const al = ps.flatMap(p => g.pruebas.flatMap(a => p.res[a] ? p.res[a].al.map(t => [p, a, t]) : []));
+  // Agrupadas por aviso, para que con muchas personas siga siendo una lista corta.
+  const porAviso = new Map();
+  al.forEach(([p, a, t]) => { const k = a + "|" + t; if (!porAviso.has(k)) porAviso.set(k, { a, t, ps: [] }); porAviso.get(k).ps.push(p); });
+  const htmlAl = al.length ? '<div class="riesgo"><b>Respuestas que piden atención hoy, antes de que la persona se vaya</b><ul>' + [...porAviso.values()].map(x =>
+    '<li><b>' + x.ps.map(p => esc(p.codigo) + ' (cupo ' + p.n + ')').join(", ") + '</b><br>' + esc(sigla(x.a)) + ': ' + esc(x.t) + '</li>').join("") +
+    '</ul>Línea 192, opción 4 · urgencias 123 · <a href="rutas-mhgap.html#sui" target="_blank" rel="noopener">Ruta de suicidio y autolesión</a></div>' : "";
+  if ($("#g-riesgo").innerHTML !== htmlAl) $("#g-riesgo").innerHTML = htmlAl;
+  // Tabla y gráficos solo se redibujan si algo cambió.
+  const firma = JSON.stringify([ps, PARCIALES, g.pruebas]);
+  if (firma === FIRMA) return;
+  FIRMA = firma;
+  pintarTabla(); pintarGraficos();
+}
+const repetidos = () => { const c = {}; G.ps.forEach(p => { const k = sinTildes(p.codigo); c[k] = (c[k] || 0) + 1; }); return p => c[sinTildes(p.codigo)] > 1; };
+function corto(x){
+  if (!x) return '<span class="nota">Pendiente</span>';
+  const e = x.e[0] || {};
+  return (x.e.length === 1 ? '<b>' + esc(valor(e.v)) + '</b>' + (e.t ? ' · ' + esc(e.t) : '') : 'Recibida, ' + x.e.length + ' escalas') +
+    (x.faltan ? '<br><span class="nota">Incompleta: faltan ' + x.faltan + '</span>' : '') + (x.al.length ? '<br><span class="error"><b>⚠ Atención</b></span>' : '');
+}
+function pintarTabla(){
+  const { g, ps } = G, rep = repetidos();
+  $("#g-csv").hidden = !ps.length;
+  $("#g-tabla").innerHTML = !ps.length ? '<p class="suave">Nadie ha entrado todavía. Comparta el enlace o proyecte el código QR.</p>' :
+    '<table><thead><tr><th class="num">Cupo</th><th>Código o nombre</th><th>Estado</th>' + g.pruebas.map(a => '<th>' + esc(sigla(a)) + '</th>').join("") + '</tr></thead><tbody>' +
+    ps.map(p => { const h = hechasDe(p), ab = ABIERTOS.has(p.pid);
+      return '<tr class="abre" data-pid="' + esc(p.pid) + '"><td class="num">' + p.n + '</td><td><button type="button" class="nombre" aria-expanded="' + ab + '">' + esc(p.codigo) + '</button>' + (rep(p) ? '<br><span class="nota">Código repetido</span>' : '') + '</td>' +
+        '<td>' + (h === g.pruebas.length ? 'Terminó' : 'En curso, ' + h + ' de ' + g.pruebas.length) + '<br><span class="nota">' + fecha(p.ultimo) + '</span></td>' + g.pruebas.map(a => '<td>' + corto(p.res[a]) + '</td>').join("") + '</tr>' +
+        (ab ? '<tr class="detalle"><td colspan="' + (3 + g.pruebas.length) + '">' + (g.pruebas.filter(a => p.res[a]).map(a => { const x = p.res[a];
+          return '<h4>' + esc(sigla(a)) + ' · ' + fecha(x.fecha) + '</h4><ul>' + x.e.map(e => '<li>' + esc(e.n) + ': <b>' + esc(valor(e.v)) + '</b>' + (e.t ? ' · ' + esc(e.t) : '') + '</li>').join("") + '</ul>' + x.al.map(t => '<p class="error">⚠ ' + esc(t) + '</p>').join(""); }).join("") || '<p>Todavía no envía ninguna prueba.</p>') +
+          '<p><button class="bt mini peligro" data-op="liberar" data-pid="' + esc(p.pid) + '">Liberar este cupo y borrar sus respuestas</button></p></td></tr>' : ''); }).join("") + '</tbody></table>';
+}
+
+/* ---- Gráficos: SVG propio, para que la descarga en PNG o JPG sea idéntica a lo que se ve ---- */
+const LETRA = 'font-family="Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"';
+const medidor = document.createElement("canvas").getContext("2d");
+function partir(t, ancho, px, peso = 400){
+  medidor.font = peso + " " + px + "px 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+  const l = [""];
+  String(t).split(/\s+/).forEach(p => { const c = l[l.length - 1], n = c ? c + " " + p : p; if (c && medidor.measureText(n).width > ancho) l.push(p); else l[l.length - 1] = n; });
+  return l;
+}
+const texto = (x, y, t, px, o = "") => '<text x="' + x + '" y="' + y + '" font-size="' + px + '" ' + LETRA + ' ' + o + '>' + esc(t) + '</text>';
+function describir(v){
+  const n = v.length, o = [...v].sort((a, b) => a - b), m = v.reduce((s, x) => s + x, 0) / n;
+  return { n, m, de: n > 1 ? Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / (n - 1)) : null, med: n % 2 ? o[(n - 1) / 2] : (o[n / 2 - 1] + o[n / 2]) / 2, min: o[0], max: o[n - 1] };
+}
+// Los resultados de una escala, repartidos en las bandas de la prueba o, si no tiene, en intervalos de puntaje.
+function reparto(a, i, xs){
+  const def = ((CALIFICAR[a] || {}).calif || { escalas: [] }).escalas[i] || {}, es = xs.map(x => x.e[i]).filter(Boolean);
+  const vs = es.map(e => e.v).filter(v => typeof v === "number" && isFinite(v));
+  const rangos = def.rangos || [], siNo = rangos.length && rangos.every(([x, y]) => x === y);
+  let filas;
+  if (rangos.length >= 2 && rangos.length <= 8){
+    filas = rangos.map(([x, y, t]) => ({ t, r: siNo ? "" : y === null ? x + " o más" : x === y ? String(x) : x + "–" + y, n: es.filter(e => e.v >= x && (y === null || e.v <= y)).length }));
+    const fuera = es.length - filas.reduce((s, f) => s + f.n, 0);
+    if (fuera > 0) filas.push({ t: "Sin banda asignada", r: "", n: fuera });
+  } else if (def.rangos_por && def.rangos_por.length && es.some(e => e.t)){
+    // Cortes que dependen de otra respuesta (sexo, edad): se cuenta la banda, sin mostrar el rango.
+    const orden = [...new Set(def.rangos_por.flatMap(x => (x.rangos || []).map(y => y[2])))];
+    filas = orden.map(t => ({ t, r: "", n: es.filter(e => e.t === t).length }));
+    const sin = es.filter(e => !orden.includes(e.t)).length; if (sin) filas.push({ t: "Sin banda asignada", r: "", n: sin });
+    if (filas.length > 8) filas = filas.filter(f => f.n);
+  } else if (vs.length){
+    const min = Math.min(...vs), max = Math.max(...vs), ent = vs.every(Number.isInteger);
+    const paso = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000].filter(p => !ent || p >= 1).find(p => (Math.floor(max / p) - Math.floor(min / p) + 1) <= 8) || Math.ceil((max - min + 1) / 7);
+    const ini = Math.floor(min / paso + 1e-9), fin = Math.floor(max / paso + 1e-9);
+    filas = Array.from({ length: fin - ini + 1 }, (_, k) => { const x = (ini + k) * paso;
+      return { t: ent ? (paso === 1 ? num(x) : num(x) + " a " + num(x + paso - 1)) : "De " + num(x, 2) + " a menos de " + num(x + paso, 2), r: "", n: vs.filter(v => Math.floor(v / paso + 1e-9) === ini + k).length }; });
+  } else {
+    filas = [...new Set(es.map(e => String(e.v)))].map(t => ({ t, r: "", n: es.filter(e => String(e.v) === t).length }));
+  }
+  return { filas, est: vs.length && !siNo ? describir(vs) : null, n: es.length };
+}
+function grafico(a, i, nombre, xs){
+  const W = 640, M = 28, R = reparto(a, i, xs), dentro = W - 2 * M, barra = dentro - 104;
+  let y = 40, h = "";
+  partir(sigla(a) + " · " + nombre, dentro, 20, 600).forEach(l => { h += texto(M, y, l, 20, 'font-weight="600" fill="#16232b"'); y += 25; });
+  const e = R.est, sub = R.n + (R.n === 1 ? " persona" : " personas") + " de " + G.g.cupo + " cupos" + (e ? " · Media " + num(e.m) + (e.de === null ? "" : " (DE " + num(e.de) + ")") + " · Mediana " + num(e.med) + " · Mín. " + num(e.min, 2) + ", máx. " + num(e.max, 2) : "");
+  partir(sub, dentro, 14).forEach(l => { h += texto(M, y, l, 14, 'fill="#4b5c63"'); y += 19; });
+  y += 14;
+  const tope = Math.max(1, ...R.filas.map(f => f.n));
+  R.filas.forEach(f => {
+    const pct = R.n ? Math.round(f.n / R.n * 100) : 0, w = Math.max(5, f.n / tope * barra), ls = partir(f.t + (f.r ? " (" + f.r + ")" : ""), dentro, 14.5);
+    h += '<g class="g-barra"><title>' + esc(f.t + (f.r ? " (" + f.r + ")" : "") + ": " + f.n + " de " + R.n + ", " + pct + " %") + '</title>';
+    ls.forEach(l => { h += texto(M, y, l, 14.5, 'fill="#16232b"'); y += 18; });
+    y -= 9;
+    h += '<rect x="' + M + '" y="' + y + '" width="' + dentro + '" height="18" fill="#fff" fill-opacity="0"/>' +
+      (f.n ? '<path d="M' + M + ' ' + y + 'h' + (w - 4) + 'a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h' + -(w - 4) + 'z" fill="#1f6f78"/>' : '') +
+      '<rect x="' + (M - 1) + '" y="' + (y - 3) + '" width="1" height="24" fill="#9fb0b3"/>' +
+      texto(M + (f.n ? w : 0) + 9, y + 14, f.n + " (" + pct + " %)", 14, 'font-weight="600" fill="#16232b"') + '</g>';
+    y += 44;
+  });
+  const pie = G.g.nombre + " · " + new Date().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) + (PARCIALES ? " · Incluye pruebas incompletas" : "");
+  y += 4;
+  partir(pie, dentro, 12).forEach(l => { h += texto(M, y, l, 12, 'fill="#66757b"'); y += 16; });
+  const H = y + 8;
+  return { W, H, alt: nombre, dentro: '<rect width="' + W + '" height="' + H + '" fill="#fff"/>' + h };
+}
+const svgDe = (g, extra = "") => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + g.W + ' ' + g.H + '" ' + extra + '>' + g.dentro + '</svg>';
+let GRAFICOS = {};
+const incluidos = a => G.ps.map(p => p.res[a]).filter(x => x && (PARCIALES || !x.faltan));
+function pintarGraficos(){
+  const { g, ps } = G; GRAFICOS = {};
+  const nParc = ps.reduce((s, p) => s + g.pruebas.filter(a => p.res[a] && p.res[a].faltan).length, 0);
+  let h = nParc ? '<label class="op" style="margin-top:0"><input type="checkbox" id="g-parc"' + (PARCIALES ? ' checked' : '') + '><span>Incluir las pruebas incompletas (' + nParc + '). Su puntaje puede salir más bajo de lo real.</span></label>' : '';
+  const hay = g.pruebas.filter(a => incluidos(a).length);
+  if (!hay.length) h += '<p class="suave">Los gráficos aparecen cuando llega la primera prueba completa.</p>';
+  else {
+    if (hay.length > 1) h += '<div class="fila" style="margin-top:12px">' + bajar("*", "Todos los gráficos") + '</div>';
+    hay.forEach(a => {
+      const xs = incluidos(a), nombres = xs[0].e.map(e => e.n);
+      GRAFICOS[a] = nombres.map((n, i) => grafico(a, i, n, xs));
+      const figs = GRAFICOS[a].map((q, i) => '<figure>' + svgDe(q, 'role="img" aria-label="' + esc(sigla(a) + ", " + q.alt) + '"') + '<figcaption>' + bajar(a + ":" + i, "") + '</figcaption></figure>');
+      h += '<div class="pr-cab"><h3>' + esc(sigla(a)) + ' <span class="nota">' + xs.length + ' de ' + g.cupo + '</span></h3><div class="fila">' + (figs.length > 1 ? bajar(a, "Los " + figs.length + " gráficos") : '') + '</div></div>' +
+        '<div class="graficos">' + figs.slice(0, 6).join("") + '</div>' + (figs.length > 6 ? '<details><summary>Ver ' + (figs.length - 6) + ' escalas más</summary><div class="graficos">' + figs.slice(6).join("") + '</div></details>' : '');
+    });
+  }
+  const abiertos = [...document.querySelectorAll("#g-graf details")].map(d => d.open);
+  $("#g-graf").innerHTML = h;
+  document.querySelectorAll("#g-graf details").forEach((d, k) => d.open = !!abiertos[k]);
+  if ($("#g-parc")) $("#g-parc").onchange = ev => { PARCIALES = ev.target.checked; pintar(); };
+}
+const bajar = (k, t) => (t ? '<span class="nota">' + t + ':</span>' : '') + ['png', 'jpg'].map(f => '<button class="bt mini" data-bajar="' + k + '" data-f="' + f + '" aria-label="Descargar ' + (t || "este gráfico") + ' en ' + f.toUpperCase() + '">' + f.toUpperCase() + '</button>').join("");
+const archivo = t => sinTildes(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
+async function descargarImagen(k, f, boton){
+  const [a, i] = k.split(":");
+  const lista = k === "*" ? Object.values(GRAFICOS).flat() : i ? [GRAFICOS[a][i]] : GRAFICOS[a];
+  // Varios gráficos: una sola imagen en dos o más columnas, cada uno en la más corta.
+  const nc = lista.length === 1 ? 1 : Math.min(4, Math.max(2, Math.round(Math.sqrt(lista.length / 2)))), alto = Array(nc).fill(0);
+  let dentro = "";
+  lista.forEach(q => { const c = alto.indexOf(Math.min(...alto)); dentro += '<g transform="translate(' + c * q.W + ' ' + alto[c] + ')">' + q.dentro + '</g>'; alto[c] += q.H + 12; });
+  const W = 640 * nc, H = Math.max(...alto) - 12, esc2 = Math.min(3, Math.sqrt(16e6 / (W * H)));   // los celulares no pintan lienzos mayores
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><rect width="100%" height="100%" fill="#fff"/>' + dentro + '</svg>';
+  const t = boton.textContent; boton.disabled = true; boton.textContent = "…";
+  try {
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await img.decode();
+    const c = document.createElement("canvas"); c.width = Math.floor(W * esc2); c.height = Math.floor(H * esc2);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, f === "png" ? "image/png" : "image/jpeg", .93));
+    if (!b) throw new Error("vacía");
+    guardarArchivo(b, archivo(G.g.nombre + " " + (k === "*" ? "resultados" : sigla(a) + " " + (i ? lista[0].alt : ""))) + "." + f);
+  } catch (e) { alert("No se pudo crear la imagen (" + e.message + ")."); }
+  finally { boton.disabled = false; boton.textContent = t; }
+}
+function guardarArchivo(blob, nombre){
+  const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = nombre;
+  document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 60000);
+}
+function csv(items){
+  const { g, ps } = G, cab = ["Cupo", "Código", "Estado", "Último envío"], cols = [];
+  g.pruebas.forEach(a => {
+    const x = (ps.find(p => p.res[a]) || { res: {} }).res[a]; if (!x) return;
+    if (items) x.r.forEach((_, i) => { cab.push(sigla(a) + " " + (i + 1)); cols.push(p => p.res[a] ? p.res[a].r[i] : ""); });
+    else {
+      x.e.forEach((e, i) => { cab.push(sigla(a) + " " + e.n, sigla(a) + " " + e.n + " (nivel)"); cols.push(p => p.res[a] ? p.res[a].e[i].v : "", p => p.res[a] ? p.res[a].e[i].t : ""); });
+      cab.push(sigla(a) + " sin responder", sigla(a) + " alertas"); cols.push(p => p.res[a] ? p.res[a].faltan : "", p => p.res[a] ? p.res[a].al.join(" ") : "");
+    }
+  });
+  const c = v => { v = v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : String(v).replace(/^([=+\-@])/, "'$1"); return '"' + v.replace(/"/g, '""') + '"'; };
+  const filas = ps.map(p => [p.n, p.codigo, hechasDe(p) === g.pruebas.length ? "Terminó" : "En curso", fecha(p.ultimo), ...cols.map(f => f(p))]);
+  guardarArchivo(new Blob(["\ufeff" + [cab, ...filas].map(f => f.map(c).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), archivo(g.nombre + (items ? " respuestas" : " puntajes")) + ".csv");
+}
+
+app.addEventListener("click", async ev => {
+  const bj = ev.target.closest("[data-bajar]"); if (bj) return descargarImagen(bj.dataset.bajar, bj.dataset.f, bj);
+  const bt = ev.target.closest("[data-op]"), tr = ev.target.closest("tr.abre");
+  if (tr && !bt){ const p = tr.dataset.pid; ABIERTOS.has(p) ? ABIERTOS.delete(p) : ABIERTOS.add(p); pintarTabla(); document.querySelector('tr[data-pid="' + p + '"] .nombre').focus(); return; }
+  if (!bt) return;
+  const op = bt.dataset.op, hacer = async (campos, despues) => {
+    bt.disabled = true;
+    try { await pedir({ accion: "g-accion", token: G.g.token, ...campos }); await (despues || actualizar)(); }
+    catch (e) { alert(e.message); } finally { bt.disabled = false; }
+  };
+  if (op === "copiar"){
+    try { await navigator.clipboard.writeText($("#g-url").value); bt.textContent = "Copiado"; setTimeout(() => { bt.textContent = "Copiar enlace"; }, 1500); } catch (e) { $("#g-url").select(); }
+  } else if (op === "actualizar"){ bt.disabled = true; try { await actualizar(); } catch (e) { alert(e.message); } bt.disabled = false; }
+  else if (op === "estado") hacer({ op: G.g.estado === "abierto" ? "cerrar" : "abrir" });
+  else if (op === "cupo"){
+    const n = parseInt(prompt("¿Cuántos cupos en total? (hasta 300)", G.g.cupo), 10);
+    if (n >= 1 && n <= 300) { if (n < G.ps.length) alert("Ya entraron " + G.ps.length + " personas: escriba al menos ese número."); else hacer({ op: "cupo", valor: n }); }
+  } else if (op === "liberar"){
+    const p = G.ps.find(x => x.pid === bt.dataset.pid);
+    if (p && confirm("Se borran las respuestas de " + p.codigo + " y su cupo queda libre. No se puede deshacer.")) hacer({ op: "liberar", pid: p.pid });
+  } else if (op === "borrar"){
+    if (confirm("Se borra «" + G.g.nombre + "» con los resultados de " + G.ps.length + " personas. No se puede deshacer.")) hacer({ op: "borrar" }, () => { location.hash = ""; });
+  } else if (op === "csv") csv(false);
+  else if (op === "csv-items") csv(true);
+});
+function ruta(){
+  if (!secreto()) return pedirClave();
+  const h = location.hash.slice(1);
+  h === "nueva" ? verNueva() : h ? verGrupo(h) : verLista();
+}
+window.addEventListener("hashchange", ruta);
+cargarCompleta().then(ruta);
+</script>
+</body>
+</html>

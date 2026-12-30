@@ -92,6 +92,27 @@ una prueba comercial en `calificar.html` con la contraseña, marcando «Recordar
 dispositivo». Si no, la exportación avisa. El PDF y el enlace del plan ya no llevan
 contraseña.
 
+## Aplicación por grupos
+
+`grupos.html` (botón **Aplicar pruebas a un grupo** en el índice de `calificar.html`, con los
+botones de compartir activados) crea **un solo enlace, con su QR, para todo el grupo**:
+
+1. **Nueva aplicación**: nombre, cupos (hasta 300), días y pruebas (hasta 12). Las comerciales
+   piden haber abierto antes su versión completa en ese navegador.
+2. Cada persona abre el enlace, escribe el código o nombre que usted le dio, acepta y responde.
+   Si se cierra la página, retoma con el mismo enlace en el mismo equipo sin gastar otro cupo.
+3. El panel muestra quién terminó, quién va en curso y los cupos sin usar; reúne los resultados por
+   persona, avisa las respuestas de riesgo y grafica el grupo con lo que haya llegado (15 de 20, 20
+   de 20). Los gráficos se bajan en PNG o JPG, y los puntajes y respuestas en CSV.
+4. **Cerrar entradas** impide que entren más personas; quien ya entró tiene 12 horas para terminar.
+
+A diferencia de los demás enlaces, aquí **las respuestas sí se guardan**, legibles, en tres pestañas
+de la misma hoja de Google: «Grupos», «Participantes» y «Resultados». Son datos de salud: no
+comparta esa hoja, use códigos en lugar de nombres y borre la aplicación desde el panel cuando ya
+no la necesite. Las pruebas incompletas no entran en los gráficos, salvo que lo marque.
+
+Necesita el `Codigo.gs` del 30 de diciembre de 2026 (ver el apartado siguiente).
+
 ## Si cambia el código
 
 Pegue el `Codigo.gs` nuevo encima del anterior, guarde y vaya a «Implementar →

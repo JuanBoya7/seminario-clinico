@@ -9,7 +9,8 @@
    reglas vienen de instrumentos/calificar-datos.js, que genera
    _planes-fuente/instrumentos/generar.py desde las mismas fichas en PDF: lo
    que se califica aquí es exactamente lo que trae la ficha. Nada se envía ni
-   se guarda: las respuestas viven solo en esta pestaña. */
+   se guarda: las respuestas viven solo en esta pestaña. La excepción son las
+   aplicaciones por grupos (?g=…, creadas en grupos.html), que lo avisan antes de empezar. */
 :root{
   --bg:#ffffff; --surface:#f6f8f8; --border:#dde5e5;
   --ink:#16232b; --ink-soft:#4b5c63; --ink-faint:#7d8c91;
@@ -185,6 +186,20 @@ body:has(.indice.con-nav) .wrap{max-width:1640px;}
   background:var(--bg); color:var(--ink);}
 .dato small{color:var(--ink-faint);}
 .dato .valor{font-weight:700;}
+.lista.falta, .dato.falta{box-shadow:inset 3px 0 var(--alerta); padding-left:10px;}
+/* Aplicación por grupos (?g=…): portada, avance y envío. */
+.grupo-campo{display:block; margin:18px 0 0; font-weight:600;}
+.grupo-campo input{display:block; width:100%; max-width:340px; margin-top:6px; font:inherit; font-size:16px; font-weight:400; padding:10px 12px;
+  border:1px solid var(--ink-faint); border-radius:8px; background:var(--bg); color:var(--ink);}
+.grupo-acepta{display:flex; gap:10px; align-items:flex-start; margin:16px 0 6px; font-size:14.5px; color:var(--ink-soft);}
+.grupo-acepta input{width:20px; height:20px; flex:none; margin:1px 0 0; accent-color:var(--accent);}
+.avance{height:8px; border-radius:4px; background:var(--border); overflow:hidden; margin:10px 0 6px;}
+.avance i{display:block; height:100%; background:var(--accent);}
+.enviar{margin-top:24px; padding-top:16px; border-top:1px solid var(--border);}
+.bt.fuerte{background:var(--accent); color:#fff; font-size:16px; padding:12px 24px;}
+.bt.fuerte:hover{background:var(--accent-dark);}
+.error{color:var(--alerta); font-size:14.5px;}
+@media (max-width:900px){ body[data-grupo] .panel{position:sticky; bottom:0; top:auto; padding:10px 14px;} body[data-grupo] .panel h2{display:none;} }
 .fuente{font-size:12px; color:var(--ink-faint); margin-top:26px;}
 @media (max-width:900px){
   .wrap{grid-template-columns:minmax(0,1fr);}
@@ -291,6 +306,7 @@ function indice(){
     chips("pob", [["", "Todas"], ["adultos", "Adultos"], ["infancia", "Niños y adolescentes"]]) +
     '<span class="rot">Responde</span>' +
     chips("quien", [["", "Todos"], ["persona", "La persona"], ["padres", "Padres o docentes"], ["profesional", "El profesional"]]) + '</div>' +
+    (docenteActivo() ? '<p style="margin:14px 0 0"><a class="bt" href="grupos.html">Aplicar pruebas a un grupo</a></p>' : '') +
     '<p class="cuenta" id="cuenta" aria-live="polite"></p></div>' +
     '<nav class="ind-nav" aria-label="Áreas"><div class="ind-nav-t">Áreas</div>' +
       areas.map(ar => '<a href="#' + idArea(ar) + '" data-area="' + esc(ar) + '" style="--h:' + tono(ar) + '"><span>' + esc(ar) + '</span><small></small></a>').join("") + '</nav>' +
@@ -364,10 +380,23 @@ function mezclar(a, b, t){
   return "#" + [0, 1, 2].map(i => Math.round(n(a, i) + (n(b, i) - n(a, i)) * t).toString(16).padStart(2, "0")).join("");
 }
 
-function instrumento(a, d){
+// Banda del puntaje. rangos_por: cortes que dependen de otra respuesta (el sexo en el TMMS-24).
+function bandaDe(e, val, ev){
+  const rangos = e.rangos_por ? ((e.rangos_por.find(x => ev(x.si)) || {}).rangos || []) : (e.rangos || []);
+  let rot = "";
+  rangos.forEach(([x, y, t]) => { if (val >= x && (y === null || val <= y)) rot = t; });
+  return { rangos, rot };
+}
+let oyentes = null;   // los de la prueba abierta: al pasar a otra (grupos) se retiran
+/* g: aplicación por grupos. Sin resultado a la vista; las respuestas se guardan en el
+   equipo mientras se responde (g.borrador) y se envían al terminar (g.enviar). */
+function instrumento(a, d, g){
+  if (oyentes) oyentes.abort();
+  oyentes = new AbortController();
+  const signal = oyentes.signal;
   document.body.dataset.prueba = "1";
   document.title = d.sigla + " · Calificación en línea";
-  if (d.estilo === "infancia") document.body.classList.add("infancia");
+  document.body.classList.toggle("infancia", d.estilo === "infancia");
   let q = 0, num = 0, h = "";
   const puntua = {};
   let niveles = false;
@@ -413,7 +442,8 @@ function instrumento(a, d){
   if (niveles) h += '<div class="leyenda"><span><i style="background:#f7e36b"></i>Riesgo bajo</span>' +
     '<span><i style="background:#f5b544"></i>Riesgo moderado</span><span><i style="background:#e2574c"></i>Riesgo alto</span></div>';
   app.innerHTML =
-    '<div><div class="rotulo">Calificación en línea</div><h1>' + esc(d.titulo) + '</h1><div class="sigla">' + esc(d.sigla) + '</div>' +
+    '<div><div class="rotulo">' + (g ? esc(g.nombre) + ' · Prueba ' + g.paso + ' de ' + g.total : 'Calificación en línea') + '</div><h1>' + esc(d.titulo) + '</h1><div class="sigla">' + esc(d.sigla) + '</div>' +
+    (g ? '<div class="aviso">Responde: <b>' + esc(g.codigo) + '</b>. Al terminar, pulse «Enviar» al final de la página. Si se cierra, vuelva a abrir el mismo enlace en este equipo: sus respuestas siguen aquí.</div>' :
     '<p class="para">' + esc(d.para) + '</p>' +
     '<div class="aviso">' + (d.sinitems ? '<b>Hoja de respuestas sin ítems.</b> Aplique el protocolo oficial y pase aquí sus respuestas o puntajes, en el mismo orden. ' : '') +
     'Las respuestas no se envían ni se guardan: al cerrar o recargar la página se borran. ' +
@@ -431,9 +461,10 @@ function instrumento(a, d){
     (d.hoja && !d.local && !d.unico ? '<div class="candado" id="candado" hidden><p>Escriba la contraseña para ver los ítems y calificar con la versión completa.</p>' +
       '<form id="form-clave"><input type="password" id="clave" autocomplete="current-password" aria-label="Contraseña">' +
       '<label><input type="checkbox" id="recordar"> Recordar en este dispositivo</label>' +
-      '<button class="bt" type="submit">Abrir</button></form><p class="error" id="clave-error" hidden></p></div>' : '') +
-    h + '<p class="fuente">Fuente: ' + esc(d.cita) + '</p></div>' +
-    '<aside class="panel" aria-live="polite"><h2>Resultado</h2><div id="res"></div></aside>';
+      '<button class="bt" type="submit">Abrir</button></form><p class="error" id="clave-error" hidden></p></div>' : '')) +
+    h + (g ? '<div class="enviar"><button class="bt fuerte" id="enviar-grupo">Enviar mis respuestas</button><p class="error" id="enviar-error" role="alert" hidden></p></div>' : '') +
+    '<p class="fuente">Fuente: ' + esc(d.cita) + '</p></div>' +
+    '<aside class="panel"' + (g ? '' : ' aria-live="polite"') + '><h2>' + (g ? 'Avance' : 'Resultado') + '</h2><div id="res"></div></aside>';
   const total = q;
   const calc = () => {
     const r = [null];
@@ -477,6 +508,16 @@ function instrumento(a, d){
     const btRes = $("#imprimir");
     if (btRes){ btRes.disabled = !(activas.length && !sinResp.length); }
     document.querySelectorAll("[data-q]").forEach(tr => tr.classList.toggle("falta", false));
+    if (g){
+      const listas = activas.length - sinResp.length;
+      $("#res").innerHTML = '<div class="avance"><i style="width:' + (activas.length ? listas / activas.length * 100 : 0) + '%"></i></div><div class="faltan" style="margin:0">' +
+        listas + ' de ' + activas.length + ' respondidas</div>';
+      g.sinResp = sinResp;
+      g.calificar = () => ({ r: r.slice(1), faltan: d.calif.blancos ? 0 : sinResp.length,
+        res: { e: d.calif.escalas.map(e => { const val = ev(e.js); return { n: e.n, v: val, t: bandaDe(e, val, ev).rot }; }),
+          al: (d.calif.alertas || []).filter(al => ev(al.js)).map(al => al.texto) } });
+      return;
+    }
     // «blancos»: pruebas donde dejar partes sin responder es parte de la aplicación (ASSIST,
     // SCARED, SMFQ, CBI, ESPA29); en las demás, faltar respuestas da un resultado parcial.
     let out = '<div class="faltan">' + (sinResp.length && !d.calif.blancos
@@ -488,10 +529,7 @@ function instrumento(a, d){
     }
     d.calif.escalas.forEach(e => {
       const val = ev(e.js);
-      // rangos_por: cortes que dependen de otra respuesta (el sexo en el TMMS-24).
-      const rangos = e.rangos_por ? ((e.rangos_por.find(x => ev(x.si)) || {}).rangos || []) : (e.rangos || []);
-      let rot = "";
-      rangos.forEach(([x, y, t]) => { if (val >= x && (y === null || val <= y)) rot = t; });
+      const { rangos, rot } = bandaDe(e, val, ev);
       const esSN = rangos.length && rangos.every(([x, y]) => x === y);
       const cortes = !esSN && rangos.length >= 2 && !(val === 0 && d.calif.escalas.length > 4)
         ? escalaCortes(rangos, val) : "";
@@ -506,8 +544,9 @@ function instrumento(a, d){
     if (riesgo) out += PROTOCOLO_RIESGO;
     $("#res").innerHTML = out;
   };
-  app.addEventListener("change", calc);
-  app.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.tipo) calc(); });
+  app.addEventListener("change", calc, { signal });
+  app.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.tipo) calc(); }, { signal });
+  if (g){ prepararGrupo(a, g, calc, total, signal); return; }
   $("#borrar").addEventListener("click", () => {
     document.querySelectorAll("input[type=radio]").forEach(x => x.checked = false);
     document.querySelectorAll(".dato input").forEach(x => x.value = "");
@@ -848,6 +887,172 @@ async function abrirCupo(boton){
     fallo("No se pudo abrir la prueba (" + e.message + "). Revise la conexión e inténtelo de nuevo.");
   }
 }
+/* Aplicación por grupos (?g=…, la crea Juan Boya en grupos.html). Un solo enlace para
+   todos: cada persona escribe su código, toma un cupo y responde las pruebas en orden.
+   En este equipo se guarda su identificador (pid), el borrador y lo que falte por enviar,
+   así una recarga o una caída de la conexión no gasta otro cupo ni pierde respuestas. */
+const GRUPO_GUARDA = "calificar-grupo-";
+const grupoToken = new URLSearchParams(location.search).get("g");
+const leerGrupo = () => { try { return JSON.parse(localStorage.getItem(GRUPO_GUARDA + grupoToken)) || null; } catch (e) { return null; } };
+let GRUPO = leerGrupo();
+function guardarGrupo(){
+  try { GRUPO ? localStorage.setItem(GRUPO_GUARDA + grupoToken, JSON.stringify(GRUPO)) : localStorage.removeItem(GRUPO_GUARDA + grupoToken); } catch (e) {}
+}
+const espera = ms => new Promise(r => setTimeout(r, ms));
+// Con muchas personas a la vez, Google puede rechazar una petición: se repite con pausas al azar.
+async function pedirGrupo(params, intentos = 6){
+  for (let i = 1; ; i++){
+    try {
+      const r = await jsonp({ ...params, token: grupoToken }, 45000);
+      if (r.motivo !== "ocupado") return r;
+    } catch (e) { /* se reintenta */ }
+    if (i >= intentos) throw new Error("sin conexión");
+    await espera(800 * i + Math.random() * 2000);
+  }
+}
+const MOTIVO_GRUPO = {
+  agotado: "Ya se ocuparon todos los cupos. Avise a quien aplica las pruebas.",
+  cerrado: "Esta aplicación ya se cerró. Avise a quien aplica las pruebas.",
+  vencido: "Este enlace venció. Pida uno nuevo a quien aplica las pruebas.",
+  liberado: "Su cupo fue liberado. Avise a quien aplica las pruebas y vuelva a entrar.",
+  codigo: "Escriba el código o nombre que le indicaron.",
+  "no-existe": "Este enlace no existe. Revise que lo copió o escaneó completo."
+};
+const pantallaGrupo = html => {
+  if (oyentes) oyentes.abort();
+  delete document.body.dataset.prueba; delete document.body.dataset.grupo;
+  document.title = "Aplicación de pruebas";
+  app.innerHTML = '<div class="indice unico-portada">' + html + '</div>';
+  scrollTo(0, 0);
+};
+async function portadaGrupo(){
+  pantallaGrupo('<p class="para">Abriendo…</p>');
+  if (GRUPO) return entrarGrupo(true);
+  let v;
+  try { v = await pedirGrupo({ accion: "g-ver" }, 4); }
+  catch (e) { return falloGrupo("No hay conexión con el servidor. Revise su internet.", portadaGrupo); }
+  if (!v.ok || v.motivo) return falloGrupo(MOTIVO_GRUPO[v.motivo] || "Este enlace no está disponible.", v.motivo === "agotado" ? portadaGrupo : null);
+  pantallaGrupo('<div class="rotulo">Aplicación de pruebas</div><h1>' + esc(v.nombre) + '</h1>' +
+    '<p class="para">Va a responder ' + (v.pruebas.length === 1 ? 'una prueba' : v.pruebas.length + ' pruebas') + '. No hay respuestas buenas ni malas.</p>' +
+    '<form id="form-grupo"><label class="grupo-campo">Su código o nombre, como se lo indicaron<input id="grupo-codigo" maxlength="60" autocomplete="off" required></label>' +
+    '<label class="grupo-acepta"><input type="checkbox" id="grupo-acepta" required><span>Acepto responder y que mis respuestas y resultados los reciba Juan Boya, ' +
+    'responsable de esta aplicación. Es voluntario y puedo dejar de responder cuando quiera. Si soy menor de edad, mi acudiente lo autorizó.</span></label>' +
+    '<button class="bt fuerte" type="submit">Comenzar</button><p class="error" id="unico-error" role="alert" hidden></p></form>');
+  $("#form-grupo").addEventListener("submit", ev => {
+    ev.preventDefault();
+    // El pid se crea una sola vez: si falla la conexión, al reintentar no se toma otro cupo.
+    GRUPO = GRUPO || { pid: "p" + b64u(crypto.getRandomValues(new Uint8Array(15))), borrador: {}, pend: {} };
+    entrarGrupo(false, $("#grupo-codigo").value.trim(), ev.target.querySelector("button"));
+  });
+}
+function falloGrupo(txt, repetir){
+  pantallaGrupo('<h1>Aplicación de pruebas</h1><p class="para">' + esc(txt) + '</p>' + (repetir ? '<button class="bt" id="grupo-repetir">Intentar de nuevo</button>' : ''));
+  if (repetir) $("#grupo-repetir").addEventListener("click", repetir);
+}
+async function entrarGrupo(retoma, codigo, boton){
+  const err = $("#unico-error");
+  if (boton){ boton.disabled = true; boton.textContent = "Entrando…"; err.hidden = true; }
+  const fallo = (txt, repetir) => {
+    if (!boton) return falloGrupo(txt, repetir);
+    err.textContent = txt; err.hidden = false; boton.disabled = false; boton.textContent = "Comenzar";
+  };
+  let r;
+  try { r = await pedirGrupo({ accion: "g-entrar", pid: GRUPO.pid, ...(retoma ? { solo: "1" } : { codigo }) }); }
+  catch (e) { return fallo("No hay conexión con el servidor. Revise su internet e inténtelo de nuevo.", () => entrarGrupo(true)); }
+  if (!r.ok){
+    if (r.motivo === "liberado"){ GRUPO = null; guardarGrupo(); return fallo(MOTIVO_GRUPO.liberado, portadaGrupo); }
+    return fallo(MOTIVO_GRUPO[r.motivo] || "No se pudo entrar. Inténtelo de nuevo.");
+  }
+  let completas = {};
+  if (r.datos){
+    try {
+      const llave = await crypto.subtle.importKey("raw", deB64u(new URLSearchParams(location.hash.slice(1)).get("k")), "AES-GCM", false, ["decrypt"]);
+      completas = JSON.parse(new TextDecoder().decode(await descifrar(llave, deB64u(r.datos))));
+    } catch (e) { guardarGrupo(); return falloGrupo("El enlace está incompleto: ábralo de nuevo desde el mensaje o el código QR."); }
+  }
+  guardarGrupo();
+  SESION = { ...r, completas };
+  siguienteGrupo();
+}
+let SESION = null;
+function siguienteGrupo(){
+  const s = SESION, a = s.pruebas.find(x => !s.hechas.includes(x));
+  if (!a) return finGrupo();
+  // Una prueba que se respondió pero no alcanzó a llegar se envía antes de seguir.
+  if (GRUPO.pend[a]) return mandarGrupo(a);
+  const d = s.completas[a] || CALIFICAR[a];
+  if (!d) return falloGrupo("Una de las pruebas ya no está disponible. Avise a quien aplica las pruebas.");
+  instrumento(a, d, { nombre: s.nombre, codigo: s.codigo, paso: s.pruebas.indexOf(a) + 1, total: s.pruebas.length });
+  document.body.dataset.grupo = "1";
+  scrollTo(0, 0);
+}
+function prepararGrupo(a, g, calc, total, signal){
+  const campos = i => [...document.querySelectorAll('input[name="q' + i + '"]')];
+  const previo = GRUPO.borrador[a] || {};
+  Object.entries(previo).forEach(([i, v]) => {
+    const c = campos(i);
+    if (c[0] && c[0].dataset.tipo) c[0].value = v; else if (c[v]) c[v].checked = true;
+  });
+  const guardarBorrador = () => {
+    const b = {};
+    for (let i = 1; i <= total; i++){
+      const c = campos(i);
+      if (c[0] && c[0].dataset.tipo){ if (c[0].value) b[i] = c[0].value; continue; }
+      const k = c.findIndex(x => x.checked);
+      if (k >= 0) b[i] = k;
+    }
+    GRUPO.borrador[a] = b; guardarGrupo();
+  };
+  app.addEventListener("change", ev => { guardarBorrador(); ev.target.closest("[data-q]")?.classList.remove("falta"); }, { signal });
+  calc();
+  let avisado = false;
+  $("#enviar-grupo").addEventListener("click", () => {
+    const c = g.calificar(), err = $("#enviar-error");
+    if (c.faltan && !avisado){
+      avisado = true;
+      g.sinResp.forEach(i => document.querySelector('[data-q="' + i + '"]')?.classList.add("falta"));
+      err.textContent = (c.faltan === 1 ? "Falta 1 respuesta, marcada" : "Faltan " + c.faltan + " respuestas, marcadas") + " en rojo. Si prefiere no responder, pulse «Enviar» otra vez.";
+      err.hidden = false;
+      document.querySelector('[data-q="' + g.sinResp[0] + '"]')?.scrollIntoView({ block: "center" });
+      return;
+    }
+    GRUPO.pend[a] = { ...c, resumen: c.res.e.map(e => e.n + ": " + fmtNum(e.v) + (e.t ? " (" + e.t + ")" : "")).join("; ").slice(0, 1000) };
+    guardarGrupo();
+    mandarGrupo(a);
+  });
+}
+async function mandarGrupo(a){
+  const p = GRUPO.pend[a];
+  pantallaGrupo('<p class="para">Enviando sus respuestas… No cierre esta página.</p>');
+  let ok = false, liberado = false;
+  for (let i = 0; i < 5 && !ok && !liberado; i++){
+    postOculto({ accion: "g-resp", token: grupoToken, pid: GRUPO.pid, a, faltan: p.faltan, r: JSON.stringify(p.r), res: JSON.stringify(p.res), resumen: p.resumen });
+    for (let j = 0; j < 3 && !ok; j++){
+      await espera(1200 + Math.random() * 1200);
+      ok = await jsonp({ accion: "g-guardado", token: grupoToken, pid: GRUPO.pid, a }, 15000).then(r => !!r.ok, () => false);
+    }
+    if (!ok) liberado = await jsonp({ accion: "g-entrar", token: grupoToken, pid: GRUPO.pid, solo: "1" }, 30000).then(r => r.motivo === "liberado", () => false);
+  }
+  if (liberado){ GRUPO = null; guardarGrupo(); return falloGrupo(MOTIVO_GRUPO.liberado, portadaGrupo); }
+  if (!ok) return falloGrupo("No se pudieron enviar sus respuestas, pero están guardadas en este equipo. Revise su internet y no cierre la página.", () => mandarGrupo(a));
+  delete GRUPO.pend[a]; delete GRUPO.borrador[a];
+  if (SESION.mostrar) (GRUPO.vistos = GRUPO.vistos || {})[a] = p.res.e;
+  guardarGrupo();
+  SESION.hechas.push(a);
+  siguienteGrupo();
+}
+function finGrupo(){
+  const vistos = Object.entries(GRUPO.vistos || {});
+  pantallaGrupo('<h1>Gracias, ' + esc(SESION.codigo) + '</h1><p class="para">Sus respuestas llegaron completas. Ya puede cerrar esta página.</p>' +
+    // Igual para todos: no revela en el salón quién marcó una respuesta de riesgo.
+    '<p class="para">Si está pasando por un momento difícil o tiene pensamientos de hacerse daño, dígaselo ahora mismo a quien aplica las pruebas. ' +
+    'También puede llamar a la <b>Línea 192, opción 4</b> (salud mental) o, en una emergencia, a la <b>Línea 123</b>.</p>' +
+    vistos.map(([a, e]) => '<div class="res"><div class="n">' + esc((SESION.completas[a] || CALIFICAR[a] || {}).sigla || a) + '</div>' +
+      e.map(x => '<div>' + esc(x.n) + ': <b>' + fmtNum(x.v) + '</b>' + (x.t ? ' · ' + esc(x.t) : '') + '</div>').join("") + '</div>').join("") +
+    (vistos.length ? '<p class="para">El resultado orienta, no diagnostica: coméntelo con quien aplica las pruebas.</p>' : '') +
+    '<p style="margin-top:28px"><button class="bt" id="grupo-otra">Va a responder otra persona en este equipo</button></p>');
+  $("#grupo-otra").addEventListener("click", () => { GRUPO = null; guardarGrupo(); SESION = null; portadaGrupo(); });
+}
 // Página que ve el estudiante con ?u=…#k=…: nada se pide hasta que pulsa «Comenzar»
 // (así una vista previa del enlace en un chat no lo gasta). Si recarga la pestaña,
 // la prueba ya abierta se recupera de esta misma pestaña.
@@ -975,7 +1180,8 @@ document.addEventListener("submit", async ev => {
   }
   const unico = new URLSearchParams(location.search).get("u");
   const cupo = new URLSearchParams(location.search).get("c");
-  if (unico) portadaUnico(unico);
+  if (grupoToken) portadaGrupo();
+  else if (unico) portadaUnico(unico);
   else if (cupo) portadaCupo(cupo);
   else if (param && CALIFICAR[param]){ instrumento(param, CALIFICAR[param]); prepararPDF(); }
   else if (indiceAbierto()) indice();
