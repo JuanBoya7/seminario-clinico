@@ -96,9 +96,24 @@ figcaption select{font-size:12.5px; padding:4px 6px; min-width:0;}
 .estilo{gap:10px 20px; margin-top:14px;} .estilo label{font-weight:600; font-size:14px;} .estilo select{margin-left:6px; font-weight:400;}
 .colores b{font-size:14px;} .colores button{width:30px; height:30px; padding:0; border:2px solid var(--bg); border-radius:50%; outline:1px solid var(--border); cursor:pointer;}
 .colores button[aria-pressed="true"]{outline:3px solid var(--ink);} .colores button:focus-visible{outline:3px solid var(--accent);}
-.estilo .otro{font-weight:400; display:flex; gap:8px; align-items:center;}
-input[type=color]{width:44px; height:32px; padding:2px; border:1px solid #9fb0b3; border-radius:8px; background:var(--bg); cursor:pointer;}
-figcaption input[type=color]{width:34px; height:28px; margin-right:auto;}
+.colores .paleta-abre{width:auto; height:auto; border:1px solid var(--accent); border-radius:8px; outline:0; padding:5px 10px;}
+.paleta-abre{display:inline-flex; gap:7px; align-items:center;} .paleta-abre i{width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.25);}
+figcaption .paleta-abre{margin-right:auto;}
+/* Paleta de colores: ventana flotante en el computador, hoja inferior en el celular; el gráfico queda a la vista. */
+#paleta{position:fixed; z-index:20; inset:auto 20px 20px auto; margin:0; width:330px; padding:14px 16px 16px; text-align:left; border:1px solid var(--border); box-shadow:0 10px 40px rgba(10,30,35,.28); max-height:94vh; overflow:auto;}
+#paleta .cab{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; font-size:14px; font-weight:600;}
+#p-area{position:relative; height:160px; border-radius:10px; cursor:crosshair; touch-action:none; background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--tono);}
+#p-area i{position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.55); pointer-events:none;}
+#p-tono{appearance:none; -webkit-appearance:none; display:block; width:100%; height:20px; margin:12px 0; border-radius:10px; cursor:pointer; background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);}
+#p-tono::-webkit-slider-thumb{-webkit-appearance:none; width:26px; height:26px; border-radius:50%; background:var(--tono); border:3px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.55);}
+#p-tono::-moz-range-thumb{width:20px; height:20px; border-radius:50%; background:var(--tono); border:3px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.55);}
+#p-cuadros{display:grid; grid-template-columns:repeat(12,1fr); gap:2px;}
+#paleta [data-c]{padding:0; border:0; aspect-ratio:1; border-radius:3px; cursor:pointer;}
+#p-mios{display:flex; gap:6px; margin-top:12px; align-items:center; font-size:13px; color:var(--ink-soft);} #p-mios [data-c]{width:26px; border-radius:50%; border:1px solid rgba(0,0,0,.25);}
+#paleta .hex{display:flex; gap:10px; align-items:center; margin-top:12px; font-size:13px; color:var(--ink-soft);}
+#paleta .hex i{width:38px; height:34px; border-radius:8px; border:1px solid rgba(0,0,0,.25);} #p-hex{width:112px; padding:5px 9px;}
+#paleta.izq{inset:auto auto 20px 20px;}
+@media (max-width:700px){ #paleta{inset:auto 0 0 0; width:100%; max-width:none; border-radius:16px 16px 0 0; padding-bottom:max(16px,env(safe-area-inset-bottom));} #p-area{height:118px;} #p-cuadros{grid-template-columns:repeat(18,1fr);} }
 .g-barra .m{transition:opacity .12s;} .g-barra:hover .m{opacity:.75;}
 details>summary{cursor:pointer; font-weight:600; margin:14px 0;}
 @media (max-width:700px){
@@ -111,6 +126,7 @@ details>summary{cursor:pointer; font-weight:600; margin:14px 0;}
 <body>
 <main id="app"><p>Cargando…</p></main>
 <dialog id="qr-grande"></dialog>
+<dialog id="paleta" aria-label="Elegir color"></dialog>
 <script src="instrumentos/calificar-datos.js"></script>
 <script src="instrumentos-local/calificar-datos.js" onerror="this.remove()"></script>
 <script>
@@ -193,7 +209,7 @@ const cargarQR = () => window.qrcode ? Promise.resolve() : cargaQR ||= new Promi
 
 /* ---- Pantallas ---- */
 let reloj = null;
-const pantalla = html => { clearInterval(reloj); app.innerHTML = html; scrollTo(0, 0); };
+const pantalla = html => { clearInterval(reloj); cerrarPaleta(); app.innerHTML = html; scrollTo(0, 0); };
 const VOLVER = '<p><a href="#">← Todas las aplicaciones</a></p>';
 function fallo(e, repetir){
   if (e.clave){ try { localStorage.removeItem(SECRETO_GUARDA); } catch (x) {} return pedirClave(e.message); }
@@ -516,6 +532,71 @@ function grafico(a, i, nombre, xs){
 const svgDe = (g, extra = "") => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + g.W + ' ' + g.H + '" ' + extra + '>' + g.dentro + '</svg>';
 let GRAFICOS = {};
 const incluidos = a => G.ps.map(p => p.res[a]).filter(x => x && (PARCIALES || !x.faltan));
+/* ---- Paleta: cuadro de intensidad, franja de tonos, cuadrícula rápida, código y colores usados ---- */
+const deHsv = ([h, q, v]) => "#" + [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * q * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, "0"); }).join("");
+function aHsv(c){
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16) / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b);
+  const h = !d ? 0 : v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, v ? d / v : 0, v];
+}
+let PAL = null;   // {k: gráfico («» = todos), hsv, inicial}
+const misColores = () => { try { return (JSON.parse(localStorage.getItem("grupos-colores")) || []).filter(c => /^#[0-9a-f]{6}$/.test(c)); } catch (e) { return []; } };
+const cuadro = c => '<button type="button" data-c="' + c + '" style="background:' + c + '" title="' + c + '" aria-label="Color ' + c + '"></button>';
+function abrirPaleta(k){
+  cerrarPaleta();
+  const inicial = k ? estiloDe(k).color : ESTILO.color, [a, i] = k.split(":"), d = $("#paleta"), col = innerWidth <= 700 ? 18 : 12;
+  PAL = { k, inicial, hsv: aHsv(inicial) };
+  const filas = [[.28, 1], [.6, 1], [.85, .95], [1, .75], [.85, .5]].map(([q, v]) => Array.from({ length: col }, (_, n) => deHsv([n * 360 / col, q, v])));
+  filas.push(Array.from({ length: col }, (_, n) => deHsv([0, 0, 1 - n / (col - 1)])));
+  const mios = misColores();
+  d.innerHTML = '<div class="cab"><span>' + (k ? esc(sigla(a) + " · " + GRAFICOS[a][i].alt) : "Color de todos los gráficos") + '</span><button type="button" class="bt mini" id="p-listo">Listo</button></div>' +
+    '<div id="p-area" tabindex="0" role="application" aria-label="Intensidad y brillo: use las flechas"><i></i></div><input type="range" id="p-tono" min="0" max="359" aria-label="Tono">' +
+    '<div id="p-cuadros">' + filas.flat().map(cuadro).join("") + '</div>' + (mios.length ? '<div id="p-mios">Mis colores ' + mios.map(cuadro).join("") + '</div>' : '') +
+    '<label class="hex"><i></i>Código <input type="text" id="p-hex" maxlength="7" spellcheck="false" autocomplete="off"></label>';
+  d.show(); mostrarPaleta();
+  const f = k && document.querySelector('figure[data-k="' + k + '"]'), b = f && f.getBoundingClientRect();
+  d.classList.toggle("izq", !!f && b.left > innerWidth / 2 - 20);   // al lado contrario, para no tapar el gráfico
+  if (f) f.scrollIntoView({ block: innerWidth <= 700 ? "start" : "nearest" });
+}
+function mostrarPaleta(escribiendo){
+  const d = $("#paleta"), [h, q, v] = PAL.hsv, c = deHsv(PAL.hsv);
+  d.style.setProperty("--tono", deHsv([h, 1, 1]));
+  $("#p-area i").style.cssText = "left:" + q * 100 + "%;top:" + (1 - v) * 100 + "%;background:" + c;
+  $("#p-tono").value = Math.round(h); d.querySelector(".hex i").style.background = c;
+  if (!escribiendo) $("#p-hex").value = c;
+}
+function elegir(hsv, escribiendo){ PAL.hsv = hsv; mostrarPaleta(escribiendo); cambiarEstilo("color", deHsv(hsv), PAL.k); }
+function cerrarPaleta(){
+  if (!PAL) return;
+  const c = deHsv(PAL.hsv), k = PAL.k;
+  if (c !== PAL.inicial) try { localStorage.setItem("grupos-colores", JSON.stringify([c, ...misColores().filter(x => x !== c)].slice(0, 7))); } catch (e) {}
+  PAL = null; $("#paleta").close();
+  document.querySelector('[data-paleta="' + k + '"]')?.focus({ preventScroll: true });
+}
+{
+  const d = $("#paleta"), mover = ev => { const b = $("#p-area").getBoundingClientRect(), en = x => Math.max(0, Math.min(1, x));
+    elegir([PAL.hsv[0], en((ev.clientX - b.left) / b.width), 1 - en((ev.clientY - b.top) / b.height)]); };
+  d.addEventListener("pointerdown", ev => { if (ev.target.closest("#p-area")){ $("#p-area").setPointerCapture(ev.pointerId); mover(ev); } });
+  d.addEventListener("pointermove", ev => { if (PAL && ev.target.id === "p-area" && ev.target.hasPointerCapture(ev.pointerId)) mover(ev); });
+  d.addEventListener("click", ev => {
+    if (ev.target.id === "p-listo") return cerrarPaleta();
+    const c = ev.target.closest("[data-c]"); if (c) elegir(aHsv(c.dataset.c));
+  });
+  d.addEventListener("input", ev => {
+    if (ev.target.id === "p-tono"){
+      // Desde un gris, blanco o negro, mover el tono no cambiaría nada: se pasa a un color vivo.
+      const [, q, v] = PAL.hsv; elegir([+ev.target.value, q < .08 ? .7 : q, v < .15 ? .8 : v]);
+    } else if (ev.target.id === "p-hex"){
+      const m = ev.target.value.trim().toLowerCase().match(/^#?([0-9a-f]{6})$/); if (m) elegir(aHsv("#" + m[1]), true);
+    }
+  });
+  document.addEventListener("keydown", ev => {
+    if (!PAL) return;
+    if (ev.key === "Escape") return cerrarPaleta();
+    const p = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .03], ArrowDown: [0, -.03] }[ev.key];
+    if (p && ev.target.id === "p-area"){ ev.preventDefault(); const [h, q, v] = PAL.hsv, en = x => Math.max(0, Math.min(1, x)); elegir([h, en(q + p[0]), en(v + p[1])]); }
+  });
+}
 const svgFig = (a, q) => svgDe(q, 'role="img" aria-label="' + esc(sigla(a) + ", " + q.alt) + '"');
 function marcarColor(){ document.querySelectorAll("[data-color]").forEach(b => b.setAttribute("aria-pressed", b.dataset.color === ESTILO.color)); }
 // Al cambiar diseño o color solo se cambian los dibujos: el selector de color sigue abierto y se ve en vivo.
@@ -524,9 +605,9 @@ function redibujar(){
     const k = f.dataset.k, [a, i] = k.split(":"), e = estiloDe(k);
     GRAFICOS[a][i] = grafico(a, +i, GRAFICOS[a][i].alt, incluidos(a));
     f.querySelector("svg").outerHTML = svgFig(a, GRAFICOS[a][i]);
-    f.querySelector("[data-suelto]").value = e.tipo; f.querySelector("[data-suelto-color]").value = e.color;
+    f.querySelector("[data-suelto]").value = e.tipo; f.querySelector("[data-paleta] i").style.background = e.color;
   });
-  $("#g-color").value = ESTILO.color; marcarColor();
+  $("#g-color i").style.background = ESTILO.color; marcarColor();
 }
 function cambiarEstilo(campo, v, k){
   if (k) SUELTOS[k] = { ...SUELTOS[k], [campo]: v };
@@ -540,9 +621,7 @@ function cambiarEstilo(campo, v, k){
 app.addEventListener("input", ev => {
   const t = ev.target;
   if (t.id === "g-tipo") cambiarEstilo("tipo", t.value);
-  else if (t.id === "g-color") cambiarEstilo("color", t.value);
   else if (t.dataset.suelto) cambiarEstilo("tipo", t.value, t.dataset.suelto);
-  else if (t.dataset.sueltoColor) cambiarEstilo("color", t.value, t.dataset.sueltoColor);
 });
 function pintarGraficos(){
   const { g, ps } = G; GRAFICOS = {};
@@ -553,12 +632,12 @@ function pintarGraficos(){
   else {
     h += '<div class="fila estilo"><label>Diseño <select id="g-tipo">' + opciones(DISENOS, ESTILO.tipo) + '</select></label><span class="fila colores" role="group" aria-label="Color de los gráficos"><b>Color</b>' +
         Object.entries(COLORES).map(([t, c]) => '<button type="button" data-color="' + c + '" style="background:' + c + '" title="' + t + '" aria-label="' + t + '"></button>').join("") +
-        '<label class="otro">Elegir otro <input type="color" id="g-color" value="' + ESTILO.color + '"></label></span>' +
+        '<button type="button" class="bt mini paleta-abre" id="g-color" data-paleta=""><i style="background:' + ESTILO.color + '"></i>Más colores</button></span>' +
       (hay.length > 1 ? '<span class="fila">' + bajar("*", "Descargar todos") + '</span>' : '') + '</div>';
     hay.forEach(a => {
       const xs = incluidos(a), nombres = xs[0].e.map(e => e.n);
       GRAFICOS[a] = nombres.map((n, i) => grafico(a, i, n, xs));
-      const figs = GRAFICOS[a].map((q, i) => '<figure data-k="' + a + ":" + i + '">' + svgFig(a, q) + '<figcaption><select data-suelto="' + a + ":" + i + '" aria-label="Diseño de este gráfico">' + opciones(DISENOS, estiloDe(a + ":" + i).tipo) + '</select><input type="color" data-suelto-color="' + a + ":" + i + '" value="' + estiloDe(a + ":" + i).color + '" title="Color de este gráfico" aria-label="Color de este gráfico">' + bajar(a + ":" + i, "") + '</figcaption></figure>');
+      const figs = GRAFICOS[a].map((q, i) => '<figure data-k="' + a + ":" + i + '">' + svgFig(a, q) + '<figcaption><select data-suelto="' + a + ":" + i + '" aria-label="Diseño de este gráfico">' + opciones(DISENOS, estiloDe(a + ":" + i).tipo) + '</select><button type="button" class="bt mini paleta-abre" data-paleta="' + a + ":" + i + '"><i style="background:' + estiloDe(a + ":" + i).color + '"></i>Color</button>' + bajar(a + ":" + i, "") + '</figcaption></figure>');
       h += '<div class="pr-cab"><h3>' + esc(sigla(a)) + ' <span class="nota">' + xs.length + (xs.length === 1 ? ' persona' : ' personas') + '</span></h3><div class="fila">' + (figs.length > 1 ? bajar(a, "Los " + figs.length + " gráficos") : '') + '</div></div>' +
         '<div class="graficos">' + figs.slice(0, 6).join("") + '</div>' + (figs.length > 6 ? '<details><summary>Ver ' + (figs.length - 6) + ' escalas más</summary><div class="graficos">' + figs.slice(6).join("") + '</div></details>' : '');
     });
@@ -614,7 +693,8 @@ function csv(items){
 
 app.addEventListener("click", async ev => {
   const bj = ev.target.closest("[data-bajar]"); if (bj) return descargarImagen(bj.dataset.bajar, bj.dataset.f, bj);
-  const co = ev.target.closest("[data-color]"); if (co) return cambiarEstilo("color", co.dataset.color);
+  const co = ev.target.closest("[data-color]"); if (co){ cerrarPaleta(); return cambiarEstilo("color", co.dataset.color); }
+  const pa = ev.target.closest("[data-paleta]"); if (pa) return abrirPaleta(pa.dataset.paleta);
   const bt = ev.target.closest("[data-op]"), tr = ev.target.closest("tr.abre");
   if (tr && !bt){ const p = tr.dataset.pid; ABIERTOS.has(p) ? ABIERTOS.delete(p) : ABIERTOS.add(p); pintarTabla(); document.querySelector('tr[data-pid="' + p + '"] .nombre').focus(); return; }
   if (!bt) return;
