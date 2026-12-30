@@ -92,8 +92,13 @@ figure{margin:0; border:1px solid var(--border); border-radius:12px; overflow:hi
 figure svg{display:block; width:100%; height:auto;}
 figcaption{display:flex; gap:6px; align-items:center; padding:0 14px 12px;}
 select{font-size:14px; padding:7px 9px; border:1px solid #9fb0b3; border-radius:8px; background:var(--bg); max-width:100%;}
-figcaption select{font-size:12.5px; padding:4px 6px; margin-right:auto; min-width:0;}
+figcaption select{font-size:12.5px; padding:4px 6px; min-width:0;}
 .estilo{gap:10px 20px; margin-top:14px;} .estilo label{font-weight:600; font-size:14px;} .estilo select{margin-left:6px; font-weight:400;}
+.colores b{font-size:14px;} .colores button{width:30px; height:30px; padding:0; border:2px solid var(--bg); border-radius:50%; outline:1px solid var(--border); cursor:pointer;}
+.colores button[aria-pressed="true"]{outline:3px solid var(--ink);} .colores button:focus-visible{outline:3px solid var(--accent);}
+.estilo .otro{font-weight:400; display:flex; gap:8px; align-items:center;}
+input[type=color]{width:44px; height:32px; padding:2px; border:1px solid #9fb0b3; border-radius:8px; background:var(--bg); cursor:pointer;}
+figcaption input[type=color]{width:34px; height:28px; margin-right:auto;}
 .g-barra .m{transition:opacity .12s;} .g-barra:hover .m{opacity:.75;}
 details>summary{cursor:pointer; font-weight:600; margin:14px 0;}
 @media (max-width:700px){
@@ -394,11 +399,23 @@ function reparto(a, i, xs){
   return { filas, est: vs.length && !siNo ? describir(vs) : null, n: es.length };
 }
 /* Diseños del gráfico. Todos muestran lo mismo: personas y porcentaje en cada nivel. Los niveles
-   van en orden, así que la torta y el anillo usan un solo color de claro a oscuro. */
-const COLORES = { verde: { t: "Verde azulado", tono: "#1f6f78" }, azul: { t: "Azul", tono: "#2a62a8" }, terracota: { t: "Terracota", tono: "#b1532c" }, morado: { t: "Morado", tono: "#6b4a9c" }, gris: { t: "Gris (para imprimir)", tono: "#4d585c" } };
+   van en orden, así que la torta y el anillo usan variaciones del color elegido, de claro a oscuro. */
+const COLORES = { "Verde azulado": "#1f6f78", "Azul": "#2a62a8", "Morado": "#6b4a9c", "Terracota": "#b1532c", "Mostaza": "#b8860b", "Gris": "#4d585c" };
 const mezcla = (c, d, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(c.substr(i, 2), 16) * (1 - t) + parseInt(d.substr(i, 2), 16) * t).toString(16).padStart(2, "0")).join("");
-// k de 0 (claro) a 1 (oscuro), con el color base en el medio.
-const escalon = (c, k) => k < .6 ? mezcla(c, "#ffffff", .62 * (1 - k / .6)) : mezcla(c, "#000000", .5 * (k - .6) / .4);
+const claridad = c => [1, 3, 5].reduce((s, i, q) => s + [.299, .587, .114][q] * parseInt(c.substr(i, 2), 16), 0) / 255;
+// n tonos de claro a oscuro. El color elegido es siempre uno de ellos (el que le toca por su
+// claridad) y los demás salen de él, así sirve igual para un color muy pálido o muy oscuro.
+function tonos(c, n){
+  if (n === 1) return [c];
+  const L = claridad(c), CLARO = Math.max(.8, L), OSCURO = Math.min(.17, L), k0 = Math.round((CLARO - L) / (CLARO - OSCURO) * (n - 1));
+  return Array.from({ length: n }, (_, k) => {
+    if (k === k0) return c;
+    if (k < k0) return mezcla(c, "#ffffff", (CLARO - L) / (1 - L) * (k0 - k) / k0);
+    return mezcla(c, "#000000", (1 - OSCURO / L) * (k - k0) / (n - 1 - k0));
+  });
+}
+// Un color casi blanco lleva contorno, para que no se pierda en el fondo.
+const borde = c => claridad(c) > .82 ? ' stroke="#8a999d" stroke-width="1"' : '';
 const pctDe = (f, R) => R.n ? Math.round(f.n / R.n * 100) : 0;
 const rotulo = f => f.t + (f.r ? " (" + f.r + ")" : "");
 const conTitulo = (f, R, x) => '<g class="g-barra"><title>' + esc(rotulo(f) + ": " + f.n + " de " + R.n + ", " + pctDe(f, R) + " %") + '</title>' + x + '</g>';
@@ -411,7 +428,7 @@ function dibujarBarras(R, { y, M, dentro, color }){
     partir(rotulo(f), dentro, 14.5).forEach(l => { x += texto(M, y, l, 14.5, 'fill="#16232b"'); y += 18; });
     y -= 9;
     x += '<rect x="' + M + '" y="' + y + '" width="' + dentro + '" height="18" fill="#fff" fill-opacity="0"/>' +
-      (w ? '<path class="m" d="M' + M + ' ' + y + 'h' + (w - 4) + 'a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h' + -(w - 4) + 'z" fill="' + color + '"/>' : '') +
+      (w ? '<path class="m" d="M' + M + ' ' + y + 'h' + (w - 4) + 'a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h' + -(w - 4) + 'z" fill="' + color + '"' + borde(color) + '/>' : '') +
       '<rect x="' + (M - 1) + '" y="' + (y - 3) + '" width="1" height="24" fill="#9fb0b3"/>' + texto(M + w + 9, y + 14, cuenta(f, R), 14, NEGRITA);
     h += conTitulo(f, R, x); y += 44;
   });
@@ -427,7 +444,7 @@ function dibujarColumnas(R, { y, M, dentro, color }){
   R.filas.forEach((f, k) => {
     const cx = M + paso * (k + .5), a = f.n ? Math.max(5, f.n / tope * alto) : 0, x0 = cx - an / 2;
     h += conTitulo(f, R, '<rect x="' + (cx - paso / 2) + '" y="' + (base - alto) + '" width="' + paso + '" height="' + alto + '" fill="#fff" fill-opacity="0"/>' +
-      (a ? '<path class="m" d="M' + x0 + ' ' + base + 'v' + -(a - 4) + 'a4 4 0 0 1 4 -4h' + (an - 8) + 'a4 4 0 0 1 4 4v' + (a - 4) + 'z" fill="' + color + '"/>' : '') +
+      (a ? '<path class="m" d="M' + x0 + ' ' + base + 'v' + -(a - 4) + 'a4 4 0 0 1 4 -4h' + (an - 8) + 'a4 4 0 0 1 4 4v' + (a - 4) + 'z" fill="' + color + '"' + borde(color) + '/>' : '') +
       texto(cx, base - a - 22, f.n, 14.5, centro + NEGRITA) + texto(cx, base - a - 7, pctDe(f, R) + " %", 12.5, centro + 'fill="#4b5c63"') +
       (caben ? ls[k].map((l, q) => texto(cx, base + 18 + q * 15, l, 12.5, centro + 'fill="#16232b"')).join("") : texto(cx, base + 19, String.fromCharCode(65 + k), 14, centro + NEGRITA)));
   });
@@ -438,10 +455,10 @@ function dibujarColumnas(R, { y, M, dentro, color }){
 }
 function dibujarTorta(R, { y, M, dentro, color }, hueco = 0){
   const n = R.filas.length, r = 104, cx = M + r, lx = M + 2 * r + 34, lw = dentro - 2 * r - 34;
-  const tono = k => escalon(color, n === 1 ? .6 : k / (n - 1));
+  const ts = tonos(color, n), tono = k => ts[k];
   let ley = "", ly = y + 12;
   R.filas.forEach((f, k) => {
-    ley += '<rect x="' + lx + '" y="' + (ly - 12) + '" width="14" height="14" rx="3" fill="' + tono(k) + '"/>';
+    ley += '<rect x="' + lx + '" y="' + (ly - 12) + '" width="14" height="14" rx="3" fill="' + tono(k) + '"' + borde(tono(k)) + '/>';
     partir(rotulo(f), lw - 24, 14).forEach(l => { ley += texto(lx + 24, ly, l, 14, 'fill="#16232b"'); ly += 17; });
     ley += texto(lx + 24, ly + 1, cuenta(f, R), 14, NEGRITA); ly += 27;
   });
@@ -450,10 +467,10 @@ function dibujarTorta(R, { y, M, dentro, color }, hueco = 0){
   R.filas.forEach((f, k) => {
     if (!f.n) return;
     const g = f.n / total * 2 * Math.PI, a2 = ang + g, med = ang + g / 2, largo = g > Math.PI ? 1 : 0, c = tono(k);
-    let x = f.n === total ? '<circle class="m" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + c + '"/>'
+    let x = f.n === total ? '<circle class="m" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + c + '"' + borde(c) + '/>'
       : '<path class="m" d="M' + cx + ' ' + cy + 'L' + pt(ang, r) + 'A' + r + ' ' + r + ' 0 ' + largo + ' 1 ' + pt(a2, r) + 'Z" fill="' + c + '" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>';
     if (f.n / total >= .07){
-      const lum = [1, 3, 5].reduce((s, i, q) => s + [.299, .587, .114][q] * parseInt(c.substr(i, 2), 16), 0), d = f.n === total ? (hueco ? r * .78 : 0) : r * (hueco ? .79 : .68);
+      const lum = claridad(c) * 255, d = f.n === total ? (hueco ? r * .78 : 0) : r * (hueco ? .79 : .68);
       x += texto((cx + d * Math.cos(med)).toFixed(1), (cy + d * Math.sin(med) + 5).toFixed(1), pctDe(f, R) + " %", hueco ? 12.5 : 14, 'text-anchor="middle" font-weight="600" fill="' + (lum > 135 ? "#16232b" : "#ffffff") + '"');
     }
     h += conTitulo(f, R, x); ang = a2;
@@ -468,7 +485,7 @@ function dibujarPuntos(R, { y, M, dentro, color }){
     let x = "";
     partir(rotulo(f), dentro, 14.5).forEach(l => { x += texto(M, y, l, 14.5, 'fill="#16232b"'); y += 18; });
     y -= 8;
-    for (let k = 0; k < f.n; k++) x += '<circle class="m" cx="' + (M + d / 2 + (k % por) * paso) + '" cy="' + (y + d / 2 + Math.floor(k / por) * paso) + '" r="' + d / 2 + '" fill="' + color + '"/>';
+    for (let k = 0; k < f.n; k++) x += '<circle class="m" cx="' + (M + d / 2 + (k % por) * paso) + '" cy="' + (y + d / 2 + Math.floor(k / por) * paso) + '" r="' + d / 2 + '" fill="' + color + '"' + borde(color) + '/>';
     x += texto(M + Math.min(f.n, por) * paso + (f.n ? 6 : 0), y + d / 2 + 5, cuenta(f, R), 14, NEGRITA);
     h += conTitulo(f, R, x); y += Math.max(1, Math.ceil(f.n / por)) * paso + 23;
   });
@@ -477,17 +494,18 @@ function dibujarPuntos(R, { y, M, dentro, color }){
 const DISENOS = { barras: { t: "Barras", dibujar: dibujarBarras }, columnas: { t: "Columnas", dibujar: dibujarColumnas }, torta: { t: "Torta", dibujar: (R, o) => dibujarTorta(R, o) },
   anillo: { t: "Anillo", dibujar: (R, o) => dibujarTorta(R, o, .58) }, puntos: { t: "Puntos (uno por persona)", dibujar: dibujarPuntos } };
 // Diseño y color para todos (se recuerdan en este navegador) y los cambios de un gráfico suelto.
-const ESTILO = { tipo: "barras", color: "verde" }; let SUELTOS = {};
-try { const e = JSON.parse(localStorage.getItem("grupos-estilo")) || {}; if (Object.hasOwn(DISENOS, e.tipo)) ESTILO.tipo = e.tipo; if (Object.hasOwn(COLORES, e.color)) ESTILO.color = e.color; } catch (e) {}
+const ESTILO = { tipo: "barras", color: COLORES["Verde azulado"] }; let SUELTOS = {};
+try { const e = JSON.parse(localStorage.getItem("grupos-estilo")) || {}; if (Object.hasOwn(DISENOS, e.tipo)) ESTILO.tipo = e.tipo; if (/^#[0-9a-f]{6}$/.test(e.color)) ESTILO.color = e.color; } catch (e) {}
 const opciones = (o, v) => Object.entries(o).map(([k, x]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + x.t + '</option>').join("");
+const estiloDe = k => ({ ...ESTILO, ...SUELTOS[k] });
 function grafico(a, i, nombre, xs){
-  const W = 640, M = 28, R = reparto(a, i, xs), dentro = W - 2 * M, tipo = SUELTOS[a + ":" + i] || ESTILO.tipo;
+  const W = 640, M = 28, R = reparto(a, i, xs), dentro = W - 2 * M, { tipo, color } = estiloDe(a + ":" + i);
   let y = 40, h = "";
   partir(sigla(a) + " · " + nombre, dentro, 20, 600).forEach(l => { h += texto(M, y, l, 20, 'font-weight="600" fill="#16232b"'); y += 25; });
-  const e = R.est, sub = R.n + (R.n === 1 ? " persona" : " personas") + " de " + G.g.cupo + " cupos" + (e ? " · Media " + num(e.m) + (e.de === null ? "" : " (DE " + num(e.de) + ")") + " · Mediana " + num(e.med) + " · Mín. " + num(e.min, 2) + ", máx. " + num(e.max, 2) : "");
+  const e = R.est, sub = R.n + (R.n === 1 ? " persona" : " personas") + (e ? " · Media " + num(e.m) + (e.de === null ? "" : " (DE " + num(e.de) + ")") + " · Mediana " + num(e.med) + " · Mín. " + num(e.min, 2) + ", máx. " + num(e.max, 2) : "");
   partir(sub, dentro, 14).forEach(l => { h += texto(M, y, l, 14, 'fill="#4b5c63"'); y += 19; });
   y += 14;
-  const d = DISENOS[tipo].dibujar(R, { y, M, dentro, color: COLORES[ESTILO.color].tono });
+  const d = DISENOS[tipo].dibujar(R, { y, M, dentro, color });
   h += d.h; y = d.y;
   const pie = G.g.nombre + " · " + new Date().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) + (PARCIALES ? " · Incluye pruebas incompletas" : "");
   y += 4;
@@ -498,6 +516,34 @@ function grafico(a, i, nombre, xs){
 const svgDe = (g, extra = "") => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + g.W + ' ' + g.H + '" ' + extra + '>' + g.dentro + '</svg>';
 let GRAFICOS = {};
 const incluidos = a => G.ps.map(p => p.res[a]).filter(x => x && (PARCIALES || !x.faltan));
+const svgFig = (a, q) => svgDe(q, 'role="img" aria-label="' + esc(sigla(a) + ", " + q.alt) + '"');
+function marcarColor(){ document.querySelectorAll("[data-color]").forEach(b => b.setAttribute("aria-pressed", b.dataset.color === ESTILO.color)); }
+// Al cambiar diseño o color solo se cambian los dibujos: el selector de color sigue abierto y se ve en vivo.
+function redibujar(){
+  document.querySelectorAll("figure[data-k]").forEach(f => {
+    const k = f.dataset.k, [a, i] = k.split(":"), e = estiloDe(k);
+    GRAFICOS[a][i] = grafico(a, +i, GRAFICOS[a][i].alt, incluidos(a));
+    f.querySelector("svg").outerHTML = svgFig(a, GRAFICOS[a][i]);
+    f.querySelector("[data-suelto]").value = e.tipo; f.querySelector("[data-suelto-color]").value = e.color;
+  });
+  $("#g-color").value = ESTILO.color; marcarColor();
+}
+function cambiarEstilo(campo, v, k){
+  if (k) SUELTOS[k] = { ...SUELTOS[k], [campo]: v };
+  else {
+    ESTILO[campo] = v;   // el cambio general vale para todos: quita el de cada gráfico
+    Object.values(SUELTOS).forEach(x => delete x[campo]);
+    try { localStorage.setItem("grupos-estilo", JSON.stringify(ESTILO)); } catch (e) {}
+  }
+  redibujar();
+}
+app.addEventListener("input", ev => {
+  const t = ev.target;
+  if (t.id === "g-tipo") cambiarEstilo("tipo", t.value);
+  else if (t.id === "g-color") cambiarEstilo("color", t.value);
+  else if (t.dataset.suelto) cambiarEstilo("tipo", t.value, t.dataset.suelto);
+  else if (t.dataset.sueltoColor) cambiarEstilo("color", t.value, t.dataset.sueltoColor);
+});
 function pintarGraficos(){
   const { g, ps } = G; GRAFICOS = {};
   const nParc = ps.reduce((s, p) => s + g.pruebas.filter(a => p.res[a] && p.res[a].faltan).length, 0);
@@ -505,28 +551,22 @@ function pintarGraficos(){
   const hay = g.pruebas.filter(a => incluidos(a).length);
   if (!hay.length) h += '<p class="suave">Los gráficos aparecen cuando llega la primera prueba completa.</p>';
   else {
-    h += '<div class="fila estilo"><label>Diseño <select id="g-tipo">' + opciones(DISENOS, ESTILO.tipo) + '</select></label><label>Color <select id="g-color">' + opciones(COLORES, ESTILO.color) + '</select></label>' +
+    h += '<div class="fila estilo"><label>Diseño <select id="g-tipo">' + opciones(DISENOS, ESTILO.tipo) + '</select></label><span class="fila colores" role="group" aria-label="Color de los gráficos"><b>Color</b>' +
+        Object.entries(COLORES).map(([t, c]) => '<button type="button" data-color="' + c + '" style="background:' + c + '" title="' + t + '" aria-label="' + t + '"></button>').join("") +
+        '<label class="otro">Elegir otro <input type="color" id="g-color" value="' + ESTILO.color + '"></label></span>' +
       (hay.length > 1 ? '<span class="fila">' + bajar("*", "Descargar todos") + '</span>' : '') + '</div>';
     hay.forEach(a => {
       const xs = incluidos(a), nombres = xs[0].e.map(e => e.n);
       GRAFICOS[a] = nombres.map((n, i) => grafico(a, i, n, xs));
-      const figs = GRAFICOS[a].map((q, i) => '<figure>' + svgDe(q, 'role="img" aria-label="' + esc(sigla(a) + ", " + q.alt) + '"') + '<figcaption><select data-suelto="' + a + ":" + i + '" aria-label="Diseño de este gráfico">' + opciones(DISENOS, SUELTOS[a + ":" + i] || ESTILO.tipo) + '</select>' + bajar(a + ":" + i, "") + '</figcaption></figure>');
-      h += '<div class="pr-cab"><h3>' + esc(sigla(a)) + ' <span class="nota">' + xs.length + ' de ' + g.cupo + '</span></h3><div class="fila">' + (figs.length > 1 ? bajar(a, "Los " + figs.length + " gráficos") : '') + '</div></div>' +
+      const figs = GRAFICOS[a].map((q, i) => '<figure data-k="' + a + ":" + i + '">' + svgFig(a, q) + '<figcaption><select data-suelto="' + a + ":" + i + '" aria-label="Diseño de este gráfico">' + opciones(DISENOS, estiloDe(a + ":" + i).tipo) + '</select><input type="color" data-suelto-color="' + a + ":" + i + '" value="' + estiloDe(a + ":" + i).color + '" title="Color de este gráfico" aria-label="Color de este gráfico">' + bajar(a + ":" + i, "") + '</figcaption></figure>');
+      h += '<div class="pr-cab"><h3>' + esc(sigla(a)) + ' <span class="nota">' + xs.length + (xs.length === 1 ? ' persona' : ' personas') + '</span></h3><div class="fila">' + (figs.length > 1 ? bajar(a, "Los " + figs.length + " gráficos") : '') + '</div></div>' +
         '<div class="graficos">' + figs.slice(0, 6).join("") + '</div>' + (figs.length > 6 ? '<details><summary>Ver ' + (figs.length - 6) + ' escalas más</summary><div class="graficos">' + figs.slice(6).join("") + '</div></details>' : '');
     });
   }
   const abiertos = [...document.querySelectorAll("#g-graf details")].map(d => d.open);
   $("#g-graf").innerHTML = h;
   document.querySelectorAll("#g-graf details").forEach((d, k) => d.open = !!abiertos[k]);
-  if ($("#g-tipo")){
-    const cambiar = (k, id) => { $(id).onchange = ev => {
-      ESTILO[k] = ev.target.value; if (k === "tipo") SUELTOS = {};
-      try { localStorage.setItem("grupos-estilo", JSON.stringify(ESTILO)); } catch (e) {}
-      pintarGraficos(); $(id).focus();
-    }; };
-    cambiar("tipo", "#g-tipo"); cambiar("color", "#g-color");
-    document.querySelectorAll("[data-suelto]").forEach(x => x.onchange = () => { const k = x.dataset.suelto; SUELTOS[k] = x.value; pintarGraficos(); document.querySelector('[data-suelto="' + k + '"]').focus(); });
-  }
+  if (hay.length) marcarColor();
   if ($("#g-parc")) $("#g-parc").onchange = ev => { PARCIALES = ev.target.checked; pintar(); };
 }
 const bajar = (k, t) => (t ? '<span class="nota">' + t + ':</span>' : '') + ['png', 'jpg'].map(f => '<button class="bt mini" data-bajar="' + k + '" data-f="' + f + '" aria-label="Descargar ' + (t || "este gráfico") + ' en ' + f.toUpperCase() + '">' + f.toUpperCase() + '</button>').join("");
@@ -574,6 +614,7 @@ function csv(items){
 
 app.addEventListener("click", async ev => {
   const bj = ev.target.closest("[data-bajar]"); if (bj) return descargarImagen(bj.dataset.bajar, bj.dataset.f, bj);
+  const co = ev.target.closest("[data-color]"); if (co) return cambiarEstilo("color", co.dataset.color);
   const bt = ev.target.closest("[data-op]"), tr = ev.target.closest("tr.abre");
   if (tr && !bt){ const p = tr.dataset.pid; ABIERTOS.has(p) ? ABIERTOS.delete(p) : ABIERTOS.add(p); pintarTabla(); document.querySelector('tr[data-pid="' + p + '"] .nombre').focus(); return; }
   if (!bt) return;
